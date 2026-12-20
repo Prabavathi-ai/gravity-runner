@@ -5,7 +5,7 @@ const W = canvas.width, H = canvas.height;
 const TAU = Math.PI * 2;
 
 // ================= CONSTANTS =================
-const SPEED = 3.5, G = 0.5, DT = 1 / 60;
+const SPEED = 3.8, G = 0.5, DT = 1 / 60;
 const TOP = 30, BOT = 420, SPIKE = 22;
 const FLOOR = { x: 0, y: BOT, w: W, h: H - BOT };
 const CEIL  = { x: 0, y: 0,   w: W, h: TOP };
