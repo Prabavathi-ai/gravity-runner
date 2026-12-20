@@ -31,7 +31,7 @@ const LEVELS = [
     hint: 'Orange blockers sweep up and down. Wait for the gap, then dash!',
     platforms: [],
     hazards: [F(190), C(520)],
-    movers: [M(330, 2.2, TOP), M(680, 2.6, 250)],
+    movers: [M(330, 2.0, TOP), M(680, 2.4, 250)],
     coins: [[110, 400], [440, 50], [610, 400]] },
 
   { name: 'Sky Bridge', hue: 270, par: 12,
