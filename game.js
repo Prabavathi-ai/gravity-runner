@@ -25,7 +25,7 @@ const LEVELS = [
     platforms: [],
     hazards: [F(250), C(450), F(620)],
     movers: [],
-    coins: [[150, 400], [350, 50], [540, 400]] },
+    coins: [[130, 400], [350, 50], [560, 400]] },
 
   { name: 'Moving Walls', hue: 150, par: 10,
     hint: 'Orange blockers move up and down. Time your run!',
