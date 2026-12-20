@@ -20,7 +20,7 @@ const M  = (x, sp, start = TOP, h = 90) => ({ x, y: start, w: 22, h, min: TOP, m
 // ================= LEVELS (edit these!) =================
 // platforms: [x, y, w, h]   coins: [x, y]
 const LEVELS = [
-  { name: 'First Flip', hue: 190, par: 9,
+  { name: 'First Flip', hue: 190, par: 10,
     hint: 'Press SPACE while standing to flip gravity and dodge spikes.',
     platforms: [],
     hazards: [F(250), C(450), F(620)],
