@@ -409,7 +409,7 @@ function drawOverlay() {
     txt('GRAVITY', W / 2, 95, 58, '#fff', 900);
     txt('RUNNER', W / 2, 155, 58, '#48cae4', 900);
     ctx.shadowBlur = 0;
-    txt('Flip gravity. Dodge hazards. Reach the portal.', W / 2, 205, 18, '#c8d0f0', 500, 'Rajdhani');
+    txt('Flip gravity. Dodge spikes. Reach the portal.', W / 2, 205, 18, '#c8d0f0', 500, 'Rajdhani');
     LEVELS.forEach((lv, i) => {
       const b = menuBox(i);
       ctx.fillStyle = 'rgba(255,255,255,.07)'; rr(b.x, b.y, b.w, b.h, 10); ctx.fill();
