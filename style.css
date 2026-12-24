@@ -246,6 +246,40 @@ body {
   transform: translateY(0);
 }
 
+.level-select {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.level-btn {
+  width: 48px;
+  height: 44px;
+  border-radius: 8px;
+  border: 1px solid rgba(0, 243, 255, 0.35);
+  background: rgba(15, 23, 42, 0.85);
+  color: var(--text-primary);
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.level-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: var(--neon-blue);
+  box-shadow: 0 0 14px rgba(0, 243, 255, 0.45);
+}
+
+.level-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  border-color: rgba(148, 163, 184, 0.25);
+}
+
 .controls-hint {
   margin-top: 8px;
   display: flex;

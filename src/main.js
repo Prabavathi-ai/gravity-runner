@@ -21,6 +21,10 @@ class Game {
     this.startBtn = document.getElementById('start-btn');
     this.retryBtn = document.getElementById('retry-btn');
     this.playAgainBtn = document.getElementById('play-again-btn');
+    this.levelSelectEl = document.getElementById('level-select');
+
+    this.progress = this._loadProgress();
+    this._renderLevelSelect();
 
     this.score = 0;
     this.shakeTimer = 0;
@@ -64,6 +68,49 @@ class Game {
     const level = this.levels.loadLevel(0);
     this.player.reset(level.spawn.x, level.spawn.y);
     this.setState(CONFIG.STATES.PLAYING);
+  }
+
+  _loadProgress() {
+    try {
+      const raw = localStorage.getItem('gravity_runner_progress');
+      if (raw) return JSON.parse(raw);
+    } catch {
+      // Ignore storage errors
+    }
+    return { unlockedLevel: 1, bestScores: {}, collectedCrystals: {} };
+  }
+
+  _saveProgress() {
+    try {
+      localStorage.setItem('gravity_runner_progress', JSON.stringify(this.progress));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  _renderLevelSelect() {
+    if (!this.levelSelectEl) return;
+    this.levelSelectEl.innerHTML = '';
+    LEVELS.forEach((lvl, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'level-btn';
+      btn.textContent = String(lvl.id).padStart(2, '0');
+      const unlocked = lvl.id <= this.progress.unlockedLevel;
+      btn.disabled = !unlocked;
+      const best = this.progress.bestScores[lvl.id] ?? 0;
+      btn.title = unlocked ? `${lvl.name} — Best: ${best}` : `${lvl.name} (Locked)`;
+      btn.addEventListener('click', () => {
+        if (!unlocked) return;
+        this.score = 0;
+        if (this.hudScore) this.hudScore.textContent = '0000';
+        if (this.hudLevel) this.hudLevel.textContent = String(lvl.id).padStart(2, '0');
+        const loaded = this.levels.loadLevel(idx);
+        this.player.reset(loaded.spawn.x, loaded.spawn.y);
+        this.setState(CONFIG.STATES.PLAYING);
+      });
+      this.levelSelectEl.appendChild(btn);
+    });
   }
 
   _playTimeTone(active) {
@@ -197,6 +244,18 @@ class Game {
         if (this.hudScore) {
           this.hudScore.textContent = String(this.score).padStart(4, '0');
         }
+
+        // Save best score, crystal count & unlock next level
+        const levelId = currentLevel.id;
+        const crystalCount = (currentLevel.crystals || []).filter((c) => c.collected).length;
+        this.progress.bestScores[levelId] = Math.max(this.progress.bestScores[levelId] || 0, this.score);
+        this.progress.collectedCrystals[levelId] = Math.max(this.progress.collectedCrystals[levelId] || 0, crystalCount);
+        if (levelId < LEVELS.length) {
+          this.progress.unlockedLevel = Math.max(this.progress.unlockedLevel, levelId + 1);
+        }
+        this._saveProgress();
+        this._renderLevelSelect();
+
         if (currentLevel.isFinal) {
           this.setState('VICTORY');
         } else {
