@@ -173,6 +173,7 @@ class Game {
 
       const worldDt = this.timeSlowActive ? dt * 0.35 : dt;
       this.levels.update(worldDt);
+      this.levels.updateInteractives(this.player, worldDt);
       const currentLevel = this.levels.getCurrentLevel();
       const activePlatforms = this.levels.getActivePlatforms();
       this.player.applyGravityZones(currentLevel.gravityZones || [], dt);

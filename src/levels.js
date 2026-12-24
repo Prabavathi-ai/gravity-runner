@@ -34,6 +34,21 @@ export const LEVELS = [
       { x: 505, y: 235, text: 'SPACE : FLIP TO CEILING' },
       { x: 740, y: 120, text: 'ENTER EXIT PORTAL' },
     ],
+    switches: [
+      { id: 'sw-1', x: 320, y: 364, width: 18, height: 16, targetDoor: 'door-1', active: false },
+    ],
+    plates: [
+      { id: 'pl-1', x: 510, y: 472, width: 52, height: 8, targetDoor: 'door-1', active: false },
+    ],
+    doors: [
+      { id: 'door-1', x: 720, y: 60, width: 16, height: 150, open: false, openAmount: 0 },
+    ],
+    blocks: [
+      { id: 'blk-1', x: 430, y: 430, width: 32, height: 32, vx: 0, vy: 0 },
+    ],
+    elevators: [
+      { id: 'el-1', x: 605, y: 350, width: 90, height: 18, minY: 220, maxY: 420, speed: 95 },
+    ],
     portal: { x: 840, y: 145, radius: 34 },
   },
   {
@@ -328,6 +343,29 @@ export class LevelManager {
     for (const c of level.crystals || []) {
       c.collected = false;
     }
+    for (const sw of level.switches || []) {
+      sw.active = false;
+    }
+    for (const pl of level.plates || []) {
+      pl.active = false;
+    }
+    for (const d of level.doors || []) {
+      d.open = false;
+      d.openAmount = 0;
+    }
+    for (const b of level.blocks || []) {
+      b.baseX = b.baseX ?? b.x;
+      b.baseY = b.baseY ?? b.y;
+      b.x = b.baseX;
+      b.y = b.baseY;
+      b.vx = 0;
+      b.vy = 0;
+    }
+    for (const el of level.elevators || []) {
+      el.baseY = el.baseY ?? el.y;
+      el.y = el.baseY;
+      el.dy = 0;
+    }
     this.crystalEffects = [];
   }
 
@@ -519,7 +557,81 @@ export class LevelManager {
   }
 
   getActivePlatforms() {
-    return this.getCurrentLevel().platforms.filter((p) => p.solid !== false);
+    const level = this.getCurrentLevel();
+    const list = level.platforms.filter((p) => p.solid !== false);
+    for (const d of level.doors || []) {
+      if (!d.open && d.openAmount < 0.85) {
+        list.push(d);
+      }
+    }
+    for (const el of level.elevators || []) {
+      list.push(el);
+    }
+    for (const b of level.blocks || []) {
+      list.push(b);
+    }
+    return list;
+  }
+
+  updateInteractives(player, dt) {
+    const level = this.getCurrentLevel();
+    const px = player.x;
+    const py = player.y;
+    const pw = player.width;
+    const ph = player.height;
+    const overlaps = (a, b) =>
+      a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+
+    // Interactive switches (toggle on touch)
+    const activeDoorIds = new Set();
+    for (const sw of level.switches || []) {
+      if (!sw.active && overlaps({ x: px, y: py, width: pw, height: ph }, sw)) {
+        sw.active = true;
+      }
+      if (sw.active && sw.targetDoor) activeDoorIds.add(sw.targetDoor);
+    }
+
+    // Gravity-affected movable blocks
+    for (const b of level.blocks || []) {
+      b.vx += player.gx * 650 * dt;
+      b.vy += player.gy * 650 * dt;
+      b.vx *= 0.9;
+      b.vy *= 0.9;
+      b.x = Math.max(48, Math.min(912 - b.width, b.x + b.vx * dt));
+      b.y = Math.max(60, Math.min(480 - b.height, b.y + b.vy * dt));
+    }
+
+    // Pressure plates (player OR block activates)
+    for (const pl of level.plates || []) {
+      let pressed = overlaps({ x: px, y: py, width: pw, height: ph }, { x: pl.x, y: pl.y - 6, width: pl.width, height: pl.height + 6 });
+      if (!pressed) {
+        for (const b of level.blocks || []) {
+          if (overlaps(b, { x: pl.x, y: pl.y - 6, width: pl.width, height: pl.height + 6 })) {
+            pressed = true;
+            break;
+          }
+        }
+      }
+      pl.active = pressed;
+      if (pl.active && pl.targetDoor) activeDoorIds.add(pl.targetDoor);
+    }
+
+    // Energy doors smoothly open when linked switch or plate is active
+    for (const d of level.doors || []) {
+      d.open = activeDoorIds.has(d.id);
+      const target = d.open ? 1 : 0;
+      d.openAmount += (target - d.openAmount) * Math.min(1, 8 * dt);
+    }
+
+    // Gravity-powered elevators respond to up/down gravity
+    for (const el of level.elevators || []) {
+      const prevY = el.y;
+      const dir = player.gy !== 0 ? player.gy : 0;
+      if (dir < 0) el.y = Math.max(el.minY, el.y - el.speed * dt);
+      else if (dir > 0) el.y = Math.min(el.maxY, el.y + el.speed * dt);
+      el.dy = el.y - prevY;
+      el.dx = 0;
+    }
   }
 
   render(ctx) {
@@ -598,6 +710,61 @@ export class LevelManager {
       ctx.shadowBlur = 0;
       ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
       ctx.fillRect(p.x + 4, p.y + 3, Math.max(0, p.width - 8), 2);
+      ctx.restore();
+    }
+
+    // Interactive switches, plates, doors, blocks & gravity elevators
+    for (const sw of level.switches || []) {
+      ctx.save();
+      const color = sw.active ? '#10b981' : '#f59e0b';
+      ctx.fillStyle = color;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = sw.active ? 16 : 8;
+      ctx.fillRect(sw.x, sw.y, sw.width, sw.height);
+      ctx.restore();
+    }
+    for (const pl of level.plates || []) {
+      ctx.save();
+      const color = pl.active ? '#00f3ff' : '#64748b';
+      ctx.fillStyle = color;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = pl.active ? 16 : 4;
+      ctx.fillRect(pl.x, pl.active ? pl.y + 4 : pl.y, pl.width, pl.active ? pl.height - 4 : pl.height);
+      ctx.restore();
+    }
+    for (const d of level.doors || []) {
+      const h = d.height * (1 - d.openAmount);
+      if (h <= 2) continue;
+      ctx.save();
+      ctx.fillStyle = 'rgba(244, 63, 94, 0.35)';
+      ctx.strokeStyle = '#ff2a6d';
+      ctx.shadowColor = '#ff2a6d';
+      ctx.shadowBlur = 16;
+      ctx.lineWidth = 2;
+      ctx.fillRect(d.x, d.y, d.width, h);
+      ctx.strokeRect(d.x, d.y, d.width, h);
+      ctx.restore();
+    }
+    for (const b of level.blocks || []) {
+      ctx.save();
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = '#facc15';
+      ctx.shadowColor = '#facc15';
+      ctx.shadowBlur = 10;
+      ctx.lineWidth = 2;
+      ctx.fillRect(b.x, b.y, b.width, b.height);
+      ctx.strokeRect(b.x, b.y, b.width, b.height);
+      ctx.restore();
+    }
+    for (const el of level.elevators || []) {
+      ctx.save();
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 14;
+      ctx.lineWidth = 2;
+      ctx.fillRect(el.x, el.y, el.width, el.height);
+      ctx.strokeRect(el.x, el.y, el.width, el.height);
       ctx.restore();
     }
 
