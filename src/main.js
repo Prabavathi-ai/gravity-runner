@@ -33,6 +33,7 @@ class Game {
     this.soundEnabled = true;
     this.shakeEnabled = true;
     this._setupMenuPanels();
+    this._setupMobileControls();
 
     this.score = 0;
     this.shakeTimer = 0;
@@ -118,6 +119,38 @@ class Game {
     const level = this.levels.loadLevel(0);
     this.player.reset(level.spawn.x, level.spawn.y);
     this.setState(CONFIG.STATES.PLAYING);
+  }
+
+  _setupMobileControls() {
+    this.mobileControls = document.getElementById('mobile-controls');
+    document.querySelectorAll('.touch-btn[data-dir]').forEach((btn) => {
+      btn.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        if (this.state === CONFIG.STATES.PLAYING) {
+          if (this.player.setGravityDirection(btn.dataset.dir)) {
+            this.audio.playFlip();
+          }
+        }
+      });
+    });
+    const touchFlip = document.getElementById('touch-flip');
+    if (touchFlip) {
+      touchFlip.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        if (this.state === CONFIG.STATES.PLAYING && this.player.flipGravity()) {
+          this.audio.playFlip();
+        }
+      });
+    }
+    const touchDash = document.getElementById('touch-dash');
+    if (touchDash) {
+      touchDash.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        if (this.state === CONFIG.STATES.PLAYING && this.player.triggerDash()) {
+          this.audio.playDash();
+        }
+      });
+    }
   }
 
   _setupMenuPanels() {
@@ -224,6 +257,9 @@ class Game {
     const isVictory = newState === 'VICTORY';
 
     this.hud.classList.toggle('hidden', !isPlaying && !isPaused);
+    if (this.mobileControls) {
+      this.mobileControls.classList.toggle('hidden', !isPlaying);
+    }
     this.menuOverlay.classList.toggle('hidden', newState !== CONFIG.STATES.MENU);
     this.pauseOverlay.classList.toggle('hidden', !isPaused);
     if (this.gameoverOverlay) {

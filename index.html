@@ -169,6 +169,22 @@
         </button>
       </div>
     </div>
+
+    <!-- Mobile Touch Controls (shown on touch / narrow screens) -->
+    <div id="mobile-controls" class="mobile-controls hidden" aria-label="Touch Controls">
+      <div class="dpad">
+        <button type="button" class="touch-btn" data-dir="up" aria-label="Gravity Up">↑</button>
+        <div class="dpad-row">
+          <button type="button" class="touch-btn" data-dir="left" aria-label="Gravity Left">←</button>
+          <button type="button" class="touch-btn" data-dir="down" aria-label="Gravity Down">↓</button>
+          <button type="button" class="touch-btn" data-dir="right" aria-label="Gravity Right">→</button>
+        </div>
+      </div>
+      <div class="action-pad">
+        <button type="button" class="touch-btn action" id="touch-flip">FLIP</button>
+        <button type="button" class="touch-btn action" id="touch-dash">DASH</button>
+      </div>
+    </div>
   </div>
 
   <script type="module" src="src/main.js"></script>
