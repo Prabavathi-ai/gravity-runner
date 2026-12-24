@@ -1,50 +1,26 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Gravity Runner</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="app">
-    <header>
-      <h1>GRAVITY <span>RUNNER</span></h1>
-      <div id="hud">
-        <div class="stat"><label>LEVEL</label><b id="lvl">1/5</b></div>
-        <div class="stat"><label>TIME</label><b id="time">0.0s</b></div>
-        <div class="stat"><label>BEST</label><b id="best">--</b></div>
-        <div class="stat"><label>COINS</label><b id="coins">0/3</b></div>
-        <div class="stat"><label>SCORE</label><b id="score">0</b></div>
-        <div class="stat"><label>DEATHS</label><b id="deaths">0</b></div>
-      </div>
-    </header>
+  <div id="game-container">
+    <canvas id="game-canvas" aria-label="Gravity Runner Game Canvas"></canvas>
 
-    <div class="stage">
-      <canvas id="game" width="800" height="450"></canvas>
+    <div id="hud" class="overlay hidden">
+      <div class="hud-item">Level: <span id="hud-level">1</span></div>
+      <div class="hud-item">Score: <span id="hud-score">0</span></div>
     </div>
 
-    <div class="controls">
-      <button id="restart">⟳ Restart</button>
-      <button id="pause">⏸ Pause</button>
-      <button id="mute">🔊 Sound</button>
+    <div id="menu-overlay" class="overlay">
+      <h1>GRAVITY RUNNER</h1>
+      <p>Press <kbd>Space</kbd> or <kbd>Click</kbd> to Start</p>
     </div>
-
-    <div class="touch">
-      <button data-key="TouchL">◀</button>
-      <button data-key="Flip" class="flipbtn">FLIP</button>
-      <button data-key="TouchR">▶</button>
-    </div>
-
-    <p class="help">
-      <kbd>←</kbd> <kbd>→</kbd> / <kbd>A</kbd> <kbd>D</kbd> move &nbsp;·&nbsp;
-      <kbd>SPACE</kbd> / <kbd>W</kbd> flip gravity &nbsp;·&nbsp;
-      <kbd>R</kbd> restart &nbsp;·&nbsp; <kbd>P</kbd> pause &nbsp;·&nbsp;
-      <kbd>M</kbd> mute &nbsp;·&nbsp; <kbd>1-5</kbd> jump to level
-    </p>
   </div>
-  <script src="game.js"></script>
+
+  <script type="module" src="src/main.js"></script>
 </body>
 </html>
