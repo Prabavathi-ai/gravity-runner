@@ -1,3 +1,4 @@
+import { AudioEngine } from './audio.js';
 import { CONFIG } from './config.js';
 import { InputHandler } from './input.js';
 import { LEVELS, LevelManager } from './levels.js';
@@ -39,7 +40,7 @@ class Game {
     // Time-Slow ability state
     this.timeEnergy = 100;
     this.timeSlowActive = false;
-    this.audioCtx = null;
+    this.audio = new AudioEngine();
 
     // HUD tracking state
     this.elapsedTime = 0;
@@ -102,6 +103,13 @@ class Game {
     if (soundToggle) {
       soundToggle.addEventListener('change', (e) => {
         this.soundEnabled = e.target.checked;
+        this.audio.setMuted(!e.target.checked);
+      });
+    }
+    const volumeSlider = document.getElementById('volume-slider');
+    if (volumeSlider) {
+      volumeSlider.addEventListener('input', (e) => {
+        this.audio.setVolume(Number(e.target.value) / 100);
       });
     }
     const shakeToggle = document.getElementById('toggle-shake');
@@ -156,27 +164,7 @@ class Game {
   }
 
   _playTimeTone(active) {
-    if (!this.soundEnabled) return;
-    try {
-      if (!this.audioCtx) {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-        this.audioCtx = new AudioCtx();
-      }
-      const osc = this.audioCtx.createOscillator();
-      const gain = this.audioCtx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(active ? 420 : 200, this.audioCtx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(active ? 160 : 420, this.audioCtx.currentTime + 0.18);
-      gain.gain.setValueAtTime(0.08, this.audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + 0.18);
-      osc.connect(gain);
-      gain.connect(this.audioCtx.destination);
-      osc.start();
-      osc.stop(this.audioCtx.currentTime + 0.18);
-    } catch {
-      // Ignore audio errors if blocked by browser autoplay policy
-    }
+    this.audio.playTimeSlow(active);
   }
 
   restart() {
@@ -221,12 +209,14 @@ class Game {
 
     if (this.state === CONFIG.STATES.MENU) {
       if (this.input.isFlipTriggered()) {
+        this.audio.startMusic();
         this.setState(CONFIG.STATES.PLAYING);
       }
       return;
     }
 
     if (this.state === CONFIG.STATES.PLAYING) {
+      this.audio.startMusic();
       if (this.input.isPauseTriggered()) {
         this.setState(CONFIG.STATES.PAUSED);
         return;
@@ -234,12 +224,12 @@ class Game {
 
       const dirInput = this.input.getGravityDirectionInput();
       if (dirInput) {
-        this.player.setGravityDirection(dirInput);
+        if (this.player.setGravityDirection(dirInput)) this.audio.playFlip();
       } else if (this.input.isFlipTriggered()) {
-        this.player.flipGravity();
+        if (this.player.flipGravity()) this.audio.playFlip();
       }
       if (this.input.isDashTriggered()) {
-        this.player.triggerDash();
+        if (this.player.triggerDash()) this.audio.playDash();
       }
 
       // Time-Slow ability (slows world to 0.35x while player stays 1.0x responsive)
@@ -273,6 +263,7 @@ class Game {
       const gained = this.levels.checkCrystalCollection(this.player);
       if (gained > 0) {
         this.score += gained;
+        this.audio.playCrystal(gained >= 250);
         if (this.hudScore) {
           this.hudScore.textContent = String(this.score).padStart(4, '0');
         }
@@ -300,10 +291,12 @@ class Game {
 
       const hitHazard = this.levels.checkHazardCollision(this.player);
       if (hitHazard) {
+        this.audio.playDamage();
         if (this.shakeEnabled) this.shakeTimer = 0.25;
         this.setState(CONFIG.STATES.GAME_OVER);
       } else if (this.levels.checkPortalReached(this.player)) {
         this.score += 500;
+        this.audio.playVictory();
         if (this.hudScore) {
           this.hudScore.textContent = String(this.score).padStart(4, '0');
         }
