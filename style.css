@@ -246,6 +246,78 @@ body {
   transform: translateY(0);
 }
 
+.menu-actions {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 280px;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.menu-btn {
+  padding: 11px 22px;
+  font-family: var(--font-display);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--text-primary);
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(0, 243, 255, 0.28);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+
+.menu-btn:hover {
+  transform: translateY(-2px);
+  border-color: var(--neon-blue);
+  background: rgba(0, 243, 255, 0.12);
+  box-shadow: 0 0 18px rgba(0, 243, 255, 0.35);
+}
+
+.sub-panel {
+  animation: panelIn 0.25s ease-out;
+}
+
+@keyframes panelIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.howto-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  font-size: 0.92rem;
+  color: var(--text-primary);
+  text-align: left;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(0, 243, 255, 0.2);
+  cursor: pointer;
+}
+
+.setting-row input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--neon-blue);
+}
+
 .level-select {
   display: flex;
   flex-wrap: wrap;

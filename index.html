@@ -31,24 +31,64 @@
       </div>
     </div>
 
-    <!-- Modern Futuristic Start Screen -->
+    <!-- Modern Futuristic Start Screen / Main Menu -->
     <div id="menu-overlay" class="overlay">
-      <div class="menu-card">
+      <div class="menu-card" id="menu-main">
         <div class="badge">ORBITAL PROTOCOL // V1.0</div>
         <h1 class="game-title" data-text="GRAVITY RUNNER">GRAVITY RUNNER</h1>
         <p class="game-subtitle">Invert gravity. Defy the void. Survive the neon expanse.</p>
 
-        <button id="start-btn" class="neon-btn" type="button">
-          <span>LAUNCH RUN</span>
-        </button>
-
-        <div id="level-select" class="level-select" aria-label="Level Selection"></div>
-
-        <div class="controls-hint">
-          <span><kbd>SPACE</kbd> / <kbd>W</kbd> / <kbd>CLICK</kbd> Flip Gravity</span>
-          <span class="divider">•</span>
-          <span><kbd>P</kbd> / <kbd>ESC</kbd> Pause</span>
+        <div class="menu-actions">
+          <button id="start-btn" class="neon-btn" type="button"><span>PLAY</span></button>
+          <button class="menu-btn" type="button" data-panel="panel-levels">LEVEL SELECTION</button>
+          <button class="menu-btn" type="button" data-panel="panel-howto">HOW TO PLAY</button>
+          <button class="menu-btn" type="button" data-panel="panel-settings">SETTINGS</button>
+          <button class="menu-btn" type="button" data-panel="panel-credits">CREDITS</button>
         </div>
+      </div>
+
+      <!-- Level Selection Panel -->
+      <div class="menu-card sub-panel hidden" id="panel-levels">
+        <h2 class="pause-title">SELECT SECTOR</h2>
+        <div id="level-select" class="level-select" aria-label="Level Selection"></div>
+        <button class="menu-btn back-btn" type="button">BACK</button>
+      </div>
+
+      <!-- How to Play Panel -->
+      <div class="menu-card sub-panel hidden" id="panel-howto">
+        <h2 class="pause-title">HOW TO PLAY</h2>
+        <div class="howto-list">
+          <div><kbd>ARROWS</kbd> / <kbd>WASD</kbd> — Switch 4-Way Gravity</div>
+          <div><kbd>SPACE</kbd> / <kbd>CLICK</kbd> — Flip Opposite Gravity</div>
+          <div><kbd>SHIFT</kbd> / <kbd>E</kbd> — Gravity Dash</div>
+          <div><kbd>Q</kbd> / <kbd>T</kbd> — Hold Time-Slow</div>
+          <div><kbd>P</kbd> / <kbd>ESC</kbd> — Pause Game</div>
+        </div>
+        <button class="menu-btn back-btn" type="button">BACK</button>
+      </div>
+
+      <!-- Settings Panel -->
+      <div class="menu-card sub-panel hidden" id="panel-settings">
+        <h2 class="pause-title">SETTINGS</h2>
+        <div class="howto-list">
+          <label class="setting-row">
+            <span>Sound Effects</span>
+            <input id="toggle-sound" type="checkbox" checked />
+          </label>
+          <label class="setting-row">
+            <span>Screen Shake</span>
+            <input id="toggle-shake" type="checkbox" checked />
+          </label>
+        </div>
+        <button class="menu-btn back-btn" type="button">BACK</button>
+      </div>
+
+      <!-- Credits Panel -->
+      <div class="menu-card sub-panel hidden" id="panel-credits">
+        <h2 class="pause-title">CREDITS</h2>
+        <p class="game-subtitle">Designed &amp; built with HTML5 Canvas, CSS, and modular JavaScript.</p>
+        <p class="game-subtitle">Gravity Runner — Orbital Edition</p>
+        <button class="menu-btn back-btn" type="button">BACK</button>
       </div>
     </div>
 

@@ -25,6 +25,9 @@ class Game {
 
     this.progress = this._loadProgress();
     this._renderLevelSelect();
+    this.soundEnabled = true;
+    this.shakeEnabled = true;
+    this._setupMenuPanels();
 
     this.score = 0;
     this.shakeTimer = 0;
@@ -68,6 +71,37 @@ class Game {
     const level = this.levels.loadLevel(0);
     this.player.reset(level.spawn.x, level.spawn.y);
     this.setState(CONFIG.STATES.PLAYING);
+  }
+
+  _setupMenuPanels() {
+    const mainCard = document.getElementById('menu-main');
+    const subPanels = document.querySelectorAll('.sub-panel');
+    document.querySelectorAll('[data-panel]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (mainCard) mainCard.classList.add('hidden');
+        subPanels.forEach((p) => p.classList.add('hidden'));
+        const target = document.getElementById(btn.dataset.panel);
+        if (target) target.classList.remove('hidden');
+      });
+    });
+    document.querySelectorAll('.back-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        subPanels.forEach((p) => p.classList.add('hidden'));
+        if (mainCard) mainCard.classList.remove('hidden');
+      });
+    });
+    const soundToggle = document.getElementById('toggle-sound');
+    if (soundToggle) {
+      soundToggle.addEventListener('change', (e) => {
+        this.soundEnabled = e.target.checked;
+      });
+    }
+    const shakeToggle = document.getElementById('toggle-shake');
+    if (shakeToggle) {
+      shakeToggle.addEventListener('change', (e) => {
+        this.shakeEnabled = e.target.checked;
+      });
+    }
   }
 
   _loadProgress() {
@@ -114,6 +148,7 @@ class Game {
   }
 
   _playTimeTone(active) {
+    if (!this.soundEnabled) return;
     try {
       if (!this.audioCtx) {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -237,7 +272,7 @@ class Game {
 
       const hitHazard = this.levels.checkHazardCollision(this.player);
       if (hitHazard) {
-        this.shakeTimer = 0.25;
+        if (this.shakeEnabled) this.shakeTimer = 0.25;
         this.setState(CONFIG.STATES.GAME_OVER);
       } else if (this.levels.checkPortalReached(this.player)) {
         this.score += 500;
