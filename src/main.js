@@ -12,6 +12,10 @@ class Game {
     this.hudLevel = document.getElementById('hud-level');
     this.hudScore = document.getElementById('hud-score');
     this.hudEnergy = document.getElementById('hud-energy');
+    this.hudCrystals = document.getElementById('hud-crystals');
+    this.hudTimer = document.getElementById('hud-timer');
+    this.hudHealth = document.getElementById('hud-health');
+    this.hudGravity = document.getElementById('hud-gravity');
     this.finalScore = document.getElementById('final-score');
     this.victoryScore = document.getElementById('victory-score');
     this.menuOverlay = document.getElementById('menu-overlay');
@@ -36,6 +40,10 @@ class Game {
     this.timeEnergy = 100;
     this.timeSlowActive = false;
     this.audioCtx = null;
+
+    // HUD tracking state
+    this.elapsedTime = 0;
+    this.health = 3;
 
     this.renderer = new Renderer(this.canvas);
     this.input = new InputHandler();
@@ -268,6 +276,26 @@ class Game {
         if (this.hudScore) {
           this.hudScore.textContent = String(this.score).padStart(4, '0');
         }
+      }
+
+      // Live HUD updates (timer, crystals, health, gravity direction)
+      this.elapsedTime += dt;
+      if (this.hudTimer) {
+        const mins = Math.floor(this.elapsedTime / 60);
+        const secs = Math.floor(this.elapsedTime % 60);
+        this.hudTimer.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      }
+      if (this.hudCrystals) {
+        const list = currentLevel.crystals || [];
+        const found = list.filter((c) => c.collected).length;
+        this.hudCrystals.textContent = `${found}/${list.length}`;
+      }
+      if (this.hudHealth) {
+        this.hudHealth.textContent = '♥'.repeat(Math.max(0, this.health));
+      }
+      if (this.hudGravity) {
+        const arrows = { down: '↓', up: '↑', left: '←', right: '→' };
+        this.hudGravity.textContent = arrows[this.player.gravityDir] || '↓';
       }
 
       const hitHazard = this.levels.checkHazardCollision(this.player);

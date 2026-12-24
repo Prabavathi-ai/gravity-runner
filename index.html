@@ -15,19 +15,40 @@
 
     <!-- In-Game HUD -->
     <div id="hud" class="overlay hidden">
-      <div class="hud-pill">
-        <span class="hud-label">SECTOR</span>
-        <span id="hud-level" class="hud-value">01</span>
-      </div>
-      <div class="hud-pill">
-        <span class="hud-label">TIME [Q/T]</span>
-        <div class="energy-track">
-          <div id="hud-energy" class="energy-fill"></div>
+      <div class="hud-group">
+        <div class="hud-pill compact">
+          <span class="hud-label">SEC</span>
+          <span id="hud-level" class="hud-value">01</span>
+        </div>
+        <div class="hud-pill compact">
+          <span class="hud-label">HP</span>
+          <span id="hud-health" class="hud-value">♥♥♥</span>
+        </div>
+        <div class="hud-pill compact">
+          <span class="hud-label">GRAV</span>
+          <span id="hud-gravity" class="hud-value">↓</span>
         </div>
       </div>
-      <div class="hud-pill">
-        <span class="hud-label">DISTANCE</span>
-        <span id="hud-score" class="hud-value">0000</span>
+
+      <div class="hud-group">
+        <div class="hud-pill compact">
+          <span class="hud-label">TIME</span>
+          <span id="hud-timer" class="hud-value">00:00</span>
+        </div>
+        <div class="hud-pill compact">
+          <span class="hud-label">ENERGY</span>
+          <div class="energy-track">
+            <div id="hud-energy" class="energy-fill"></div>
+          </div>
+        </div>
+        <div class="hud-pill compact">
+          <span class="hud-label">♦</span>
+          <span id="hud-crystals" class="hud-value">0/5</span>
+        </div>
+        <div class="hud-pill compact">
+          <span class="hud-label">PTS</span>
+          <span id="hud-score" class="hud-value">0000</span>
+        </div>
       </div>
     </div>
 

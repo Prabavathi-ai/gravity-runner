@@ -60,12 +60,33 @@ body {
 
 /* HUD */
 #hud {
-  top: 20px;
-  left: 28px;
-  right: 28px;
+  top: 12px;
+  left: 16px;
+  right: 16px;
   flex-direction: row;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
   z-index: 10;
+}
+
+.hud-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hud-pill.compact {
+  padding: 5px 11px;
+  gap: 7px;
+}
+
+.hud-pill.compact .hud-label {
+  font-size: 0.62rem;
+}
+
+.hud-pill.compact .hud-value {
+  font-size: 0.88rem;
 }
 
 .hud-pill {
