@@ -159,6 +159,67 @@ export const LEVELS = [
     ],
     portal: { x: 845, y: 140, radius: 34 },
   },
+  {
+    id: 4,
+    name: 'Quantum Collapse',
+    spawn: { x: 96, y: 396 },
+    platforms: [
+      // Safe outer containment
+      { x: 0, y: 480, width: 960, height: 60, neon: 'purple' },
+      { x: 0, y: 0, width: 960, height: 60, neon: 'blue' },
+      { x: 0, y: 60, width: 48, height: 420, neon: 'blue' },
+      { x: 912, y: 60, width: 48, height: 420, neon: 'purple' },
+
+      // Collapsing & disappearing escape sequence
+      { x: 165, y: 390, width: 120, height: 20, neon: 'blue', collapsing: true },
+      { x: 325, y: 320, width: 120, height: 20, neon: 'purple', collapsing: true },
+      { x: 480, y: 260, width: 105, height: 20, neon: 'blue' }, // Checkpoint 1
+      {
+        x: 620,
+        y: 345,
+        width: 120,
+        height: 20,
+        neon: 'purple',
+        disappear: { cycle: 3.4, onDuration: 2.0, phase: 0 },
+      },
+      { x: 230, y: 165, width: 130, height: 20, neon: 'blue', collapsing: true },
+      { x: 410, y: 135, width: 110, height: 20, neon: 'purple' }, // Checkpoint 2
+      { x: 675, y: 175, width: 165, height: 20, neon: 'blue' },
+    ],
+    hazards: [
+      { id: 'h4-spikes-1', type: 'spikes', x: 200, y: 462, width: 128, height: 18 },
+      { id: 'h4-spikes-2', type: 'spikes', x: 540, y: 462, width: 128, height: 18 },
+      // Moving laser wall barriers
+      { id: 'h4-barrier-1', type: 'barrier', x: 295, y: 195, width: 16, height: 120, axis: 'y', range: 50, speed: 2.4, phase: 0 },
+      { id: 'h4-barrier-2', type: 'barrier', x: 605, y: 100, width: 16, height: 115, axis: 'y', range: 45, speed: 2.6, phase: 1.5 },
+      // Energy fields & laser
+      { id: 'h4-electric', type: 'electric', x: 350, y: 215, width: 100, height: 18 },
+      { id: 'h4-laser', type: 'laser', x: 755, y: 60, width: 8, height: 115, period: 2.6, activeDuration: 1.1, phase: 0 },
+      { id: 'h4-blade', type: 'blade', x: 800, y: 380, radius: 26, rotSpeed: 6.0 },
+    ],
+    gravityZones: [
+      { id: 'z4-reverse', x: 105, y: 215, width: 95, height: 95, type: 'reverse' },
+      { id: 'z4-rotate', x: 690, y: 245, width: 95, height: 85, type: 'rotate' },
+    ],
+    checkpoints: [
+      { id: 'cp-4a', x: 532, y: 230 },
+      { id: 'cp-4b', x: 465, y: 105 },
+    ],
+    crystals: [
+      { id: 'c4-1', x: 225, y: 355, value: 100, hidden: false },
+      { id: 'c4-2', x: 385, y: 285, value: 100, hidden: false },
+      { id: 'c4-3', x: 680, y: 310, value: 100, hidden: false },
+      { id: 'c4-4', x: 295, y: 130, value: 100, hidden: false },
+      { id: 'h4-1', x: 865, y: 425, value: 250, hidden: true },
+    ],
+    hints: [
+      { x: 225, y: 428, text: 'COLLAPSING PLATFORM' },
+      { x: 532, y: 205, text: 'CP-1' },
+      { x: 465, y: 82, text: 'CP-2' },
+      { x: 755, y: 105, text: 'ESCAPE PORTAL' },
+    ],
+    portal: { x: 840, y: 125, radius: 34 },
+  },
 ];
 
 const ZONE_STYLES = {
@@ -189,6 +250,8 @@ export class LevelManager {
       p.dy = 0;
       p.solid = true;
       p.warning = false;
+      p.collapseState = 'idle'; // 'idle' | 'shaking' | 'gone'
+      p.collapseTimer = 0;
     }
     for (const cp of level.checkpoints || []) {
       cp.reached = false;
@@ -225,7 +288,24 @@ export class LevelManager {
     const level = this.getCurrentLevel();
 
     for (const p of level.platforms) {
-      if (p.disappear) {
+      if (p.collapsing) {
+        if (p.collapseState === 'shaking') {
+          p.collapseTimer -= dt;
+          p.warning = true;
+          if (p.collapseTimer <= 0) {
+            p.collapseState = 'gone';
+            p.collapseTimer = 3.2;
+            p.solid = false;
+            p.warning = false;
+          }
+        } else if (p.collapseState === 'gone') {
+          p.collapseTimer -= dt;
+          if (p.collapseTimer <= 0) {
+            p.collapseState = 'idle';
+            p.solid = true;
+          }
+        }
+      } else if (p.disappear) {
         const { cycle, onDuration, phase = 0 } = p.disappear;
         const m = (this.time + phase) % cycle;
         p.solid = m < onDuration;
@@ -368,6 +448,13 @@ export class LevelManager {
         this.activeSpawn = { x: cp.x - player.width / 2, y: cp.y - player.height / 2 };
       }
     }
+
+    // Trigger collapsing platform when player stands on it
+    const active = player.activePlatform;
+    if (active && active.collapsing && active.collapseState === 'idle') {
+      active.collapseState = 'shaking';
+      active.collapseTimer = 0.65;
+    }
   }
 
   getActivePlatforms() {
@@ -406,10 +493,10 @@ export class LevelManager {
         ctx.restore();
       }
 
-      // Main platform body (handle disappearing platform states)
-      if (p.disappear && !p.solid) {
+      // Main platform body (handle disappearing & collapsing platform states)
+      if ((p.disappear || p.collapsing) && !p.solid) {
         ctx.save();
-        ctx.strokeStyle = neonColor;
+        ctx.strokeStyle = p.collapsing ? '#f97316' : neonColor;
         ctx.globalAlpha = 0.22;
         ctx.setLineDash([5, 5]);
         ctx.strokeRect(p.x + 1, p.y + 1, p.width - 2, p.height - 2);
@@ -418,6 +505,9 @@ export class LevelManager {
       }
 
       ctx.save();
+      if (p.collapsing && p.collapseState === 'shaking') {
+        ctx.translate((Math.random() - 0.5) * 4, (Math.random() - 0.5) * 2);
+      }
       if (p.warning) {
         ctx.globalAlpha = 0.45 + 0.45 * Math.sin(this.time * 28);
       }
