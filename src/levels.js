@@ -6,8 +6,10 @@ export const LEVELS = [
     name: 'Orbital Deck',
     spawn: { x: 120, y: 380 },
     platforms: [
-      { x: 0, y: 460, width: 960, height: 80, neon: 'blue' },
-      { x: 0, y: 0, width: 960, height: 60, neon: 'purple' },
+      { x: 0, y: 480, width: 960, height: 60, neon: 'blue' },   // Floor
+      { x: 0, y: 0, width: 960, height: 60, neon: 'purple' },   // Ceiling
+      { x: 0, y: 60, width: 48, height: 420, neon: 'purple' },  // Left wall
+      { x: 912, y: 60, width: 48, height: 420, neon: 'blue' },  // Right wall
       { x: 340, y: 320, width: 220, height: 22, neon: 'purple' },
       { x: 640, y: 200, width: 200, height: 22, neon: 'blue' },
     ],

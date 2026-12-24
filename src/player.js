@@ -1,10 +1,30 @@
 import { CONFIG } from './config.js';
 import {
+  applyAxisDamping,
   applyGravity,
-  applyHorizontalMovement,
   resolveHorizontalCollisions,
   resolveVerticalCollisions,
 } from './physics.js';
+
+const GRAVITY_VECTORS = {
+  down: { x: 0, y: 1, angle: 0, color: CONFIG.COLORS.PLATFORM_BLUE },
+  up: { x: 0, y: -1, angle: Math.PI, color: CONFIG.COLORS.PLATFORM_PURPLE },
+  left: { x: -1, y: 0, angle: Math.PI / 2, color: CONFIG.COLORS.PLATFORM_PURPLE },
+  right: { x: 1, y: 0, angle: -Math.PI / 2, color: CONFIG.COLORS.PLATFORM_BLUE },
+};
+
+const OPPOSITE_DIR = {
+  down: 'up',
+  up: 'down',
+  left: 'right',
+  right: 'left',
+};
+
+function shortestAngleDiff(current, target) {
+  let diff = (target - current + Math.PI) % (Math.PI * 2) - Math.PI;
+  if (diff < -Math.PI) diff += Math.PI * 2;
+  return diff;
+}
 
 export class Player {
   constructor(x = 120, y = CONFIG.VIRTUAL_HEIGHT / 2) {
@@ -16,13 +36,20 @@ export class Player {
     this.vx = 0;
     this.vy = 0;
 
-    // 1 = normal (down), -1 = inverted (up)
-    this.gravityDirection = 1;
-    this.renderGravityScale = 1; // Smoothly interpolated toward gravityDirection
+    // 4-directional gravity state
+    this.gravityDir = 'down';
+    this.gx = 0;
+    this.gy = 1;
+    this.targetAngle = 0;
+    this.renderAngle = 0;
     this.flipCooldown = 0;
     this.facing = 1; // 1 = right, -1 = left
     this.isGrounded = false;
     this.wasGrounded = false;
+    this.onFloor = false;
+    this.onCeiling = false;
+    this.hitLeft = false;
+    this.hitRight = false;
 
     // Animation state
     this.animState = 'running'; // 'running' | 'jumping' | 'falling' | 'landing'
@@ -41,15 +68,20 @@ export class Player {
     this.shockwaves = [];
   }
 
-  flipGravity() {
-    if (this.flipCooldown > 0) return false;
+  setGravityDirection(dir) {
+    if (!GRAVITY_VECTORS[dir] || dir === this.gravityDir || this.flipCooldown > 0) return false;
 
-    this.gravityDirection *= -1;
-    this.flipCooldown = 0.12;
+    const vec = GRAVITY_VECTORS[dir];
+    this.gravityDir = dir;
+    this.gx = vec.x;
+    this.gy = vec.y;
+    this.targetAngle = vec.angle;
+    this.flipCooldown = 0.1;
     this.isGrounded = false;
-    // Crisp kick impulse toward the new gravity direction
-    this.vy = this.gravityDirection * 180;
-    // Stretch vertically on launch/flip
+
+    // Crisp impulse in new gravity direction
+    this.vx = this.gx * 180;
+    this.vy = this.gy * 180;
     this.scaleX = 0.72;
     this.scaleY = 1.3;
     this.animState = 'jumping';
@@ -57,8 +89,8 @@ export class Player {
     // Spawn shockwave ring and energy burst
     const cx = this.x + this.width / 2;
     const cy = this.y + this.height / 2;
-    const color = this.gravityDirection === 1 ? CONFIG.COLORS.PLATFORM_BLUE : CONFIG.COLORS.PLATFORM_PURPLE;
-    this.shockwaves.push({ x: cx, y: cy, radius: 10, maxRadius: 68, life: 1, color });
+    const color = vec.color;
+    this.shockwaves.push({ x: cx, y: cy, radius: 10, maxRadius: 72, life: 1, color });
     for (let i = 0; i < 12; i++) {
       const angle = (Math.PI * 2 * i) / 12 + Math.random() * 0.25;
       const speed = 90 + Math.random() * 110;
@@ -74,49 +106,55 @@ export class Player {
     return true;
   }
 
-  update(dt, platforms = [], moveDir = 0) {
+  flipGravity() {
+    return this.setGravityDirection(OPPOSITE_DIR[this.gravityDir]);
+  }
+
+  update(dt, platforms = []) {
     this.wasGrounded = this.isGrounded;
     if (this.flipCooldown > 0) {
       this.flipCooldown = Math.max(0, this.flipCooldown - dt);
     }
 
-    // Smooth visual gravity flip interpolation
-    this.renderGravityScale += (this.gravityDirection - this.renderGravityScale) * Math.min(1, 18 * dt);
+    // Smooth shortest-angle rotation toward active gravity orientation
+    this.renderAngle += shortestAngleDiff(this.renderAngle, this.targetAngle) * Math.min(1, 16 * dt);
 
-    // Horizontal movement with acceleration & friction
-    applyHorizontalMovement(this, moveDir, dt);
-
-    if (moveDir !== 0) {
-      this.facing = moveDir;
-    }
+    // Apply 4-directional gravity and damp perpendicular axis
+    applyGravity(this, dt);
+    applyAxisDamping(this, dt);
 
     // Move X and resolve wall collisions
     const prevX = this.x;
     this.x += this.vx * dt;
     this.x = Math.max(0, Math.min(CONFIG.VIRTUAL_WIDTH - this.width, this.x));
-    resolveHorizontalCollisions(this, platforms, prevX);
+    const horiz = resolveHorizontalCollisions(this, platforms, prevX);
+    this.hitLeft = horiz.hitLeft;
+    this.hitRight = horiz.hitRight;
 
-    // Apply gravity and move Y with swept floor/ceiling collision handling
+    // Move Y and resolve floor/ceiling collisions
     const prevY = this.y;
-    applyGravity(this, dt);
     this.y += this.vy * dt;
-
-    const vertical = resolveVerticalCollisions(this, platforms, prevY);
-    this.onFloor = vertical.onFloor;
-    this.onCeiling = vertical.onCeiling;
-    this.groundPlatform = vertical.surfacePlatform;
-    this.isGrounded = this.gravityDirection === 1 ? vertical.onFloor : vertical.onCeiling;
+    const vert = resolveVerticalCollisions(this, platforms, prevY);
+    this.onFloor = vert.onFloor;
+    this.onCeiling = vert.onCeiling;
 
     // Screen vertical bounds safety
     if (this.y < 0) {
       this.y = 0;
       this.vy = 0;
-      if (this.gravityDirection === -1) this.isGrounded = true;
+      this.onCeiling = true;
     } else if (this.y + this.height > CONFIG.VIRTUAL_HEIGHT) {
       this.y = CONFIG.VIRTUAL_HEIGHT - this.height;
       this.vy = 0;
-      if (this.gravityDirection === 1) this.isGrounded = true;
+      this.onFloor = true;
     }
+
+    // Grounded check based on active gravity direction
+    this.isGrounded =
+      (this.gravityDir === 'down' && this.onFloor) ||
+      (this.gravityDir === 'up' && this.onCeiling) ||
+      (this.gravityDir === 'left' && this.hitLeft) ||
+      (this.gravityDir === 'right' && this.hitRight);
 
     // Detect landing
     if (this.isGrounded && !this.wasGrounded) {
@@ -348,7 +386,8 @@ export class Player {
 
     ctx.save();
     ctx.translate(cx, cy + bobY);
-    ctx.scale(this.facing * this.scaleX, this.renderGravityScale * this.scaleY);
+    ctx.rotate(this.renderAngle);
+    ctx.scale(this.facing * this.scaleX, this.scaleY);
     ctx.rotate(torsoLean);
 
     // Thruster pack glow

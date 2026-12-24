@@ -1,41 +1,35 @@
 import { CONFIG } from './config.js';
 
 /**
- * Applies gravity to an entity's vertical velocity.
- * @param {object} entity - Must have vy and gravityDirection (1 or -1).
+ * Applies 4-directional gravity to an entity's velocity.
+ * @param {object} entity - Must have vx, vy, gx, gy.
  * @param {number} dt - Delta time in seconds.
  */
 export function applyGravity(entity, dt) {
-  entity.vy += CONFIG.GRAVITY * entity.gravityDirection * dt;
+  const gx = entity.gx ?? 0;
+  const gy = entity.gy ?? entity.gravityDirection ?? 1;
 
-  if (entity.gravityDirection > 0 && entity.vy > CONFIG.MAX_FALL_SPEED) {
-    entity.vy = CONFIG.MAX_FALL_SPEED;
-  } else if (entity.gravityDirection < 0 && entity.vy < -CONFIG.MAX_FALL_SPEED) {
-    entity.vy = -CONFIG.MAX_FALL_SPEED;
-  }
+  entity.vx += CONFIG.GRAVITY * gx * dt;
+  entity.vy += CONFIG.GRAVITY * gy * dt;
+
+  // Clamp fall speed along each axis
+  if (entity.vx > CONFIG.MAX_FALL_SPEED) entity.vx = CONFIG.MAX_FALL_SPEED;
+  else if (entity.vx < -CONFIG.MAX_FALL_SPEED) entity.vx = -CONFIG.MAX_FALL_SPEED;
+
+  if (entity.vy > CONFIG.MAX_FALL_SPEED) entity.vy = CONFIG.MAX_FALL_SPEED;
+  else if (entity.vy < -CONFIG.MAX_FALL_SPEED) entity.vy = -CONFIG.MAX_FALL_SPEED;
 }
 
 /**
- * Applies horizontal acceleration, air/ground friction, and speed clamping.
+ * Applies gentle damping on the axis perpendicular to gravity.
  */
-export function applyHorizontalMovement(entity, moveDir, dt, options = {}) {
-  const maxSpeed = options.maxSpeed ?? CONFIG.RUN_SPEED;
-  const accel = entity.isGrounded ? (options.groundAccel ?? 2200) : (options.airAccel ?? 1400);
-  const friction = entity.isGrounded ? (options.groundFriction ?? 2000) : (options.airFriction ?? 450);
-
-  if (moveDir !== 0) {
-    entity.vx += moveDir * accel * dt;
-    if (Math.abs(entity.vx) > maxSpeed) {
-      entity.vx = Math.sign(entity.vx) * maxSpeed;
-    }
+export function applyAxisDamping(entity, dt, damping = 1200) {
+  if (entity.gx === 0) {
+    const drop = damping * dt;
+    entity.vx = Math.abs(entity.vx) <= drop ? 0 : entity.vx - Math.sign(entity.vx) * drop;
   } else {
-    // Apply friction toward zero without overshooting
-    const drop = friction * dt;
-    if (Math.abs(entity.vx) <= drop) {
-      entity.vx = 0;
-    } else {
-      entity.vx -= Math.sign(entity.vx) * drop;
-    }
+    const drop = damping * dt;
+    entity.vy = Math.abs(entity.vy) <= drop ? 0 : entity.vy - Math.sign(entity.vy) * drop;
   }
 }
 
@@ -52,43 +46,57 @@ export function checkAABB(a, b) {
 }
 
 /**
- * Resolves horizontal collisions against platforms using previous X position.
+ * Resolves horizontal collisions (left and right walls) using prevX.
  */
 export function resolveHorizontalCollisions(entity, platforms, prevX) {
-  let hitWall = false;
+  let hitLeft = false;
+  let hitRight = false;
+  let wallPlatform = null;
 
   for (const p of platforms) {
-    if (!checkAABB(entity, p)) continue;
+    const overlapsY = entity.y < p.y + p.height && entity.y + entity.height > p.y;
+    if (!overlapsY) continue;
 
-    // Only resolve as a wall if the entity has meaningful vertical overlap
-    const overlapY = Math.min(entity.y + entity.height, p.y + p.height) - Math.max(entity.y, p.y);
-    if (overlapY <= 2) continue;
-
-    if (prevX + entity.width <= p.x + 2) {
+    // Swept right collision (landing on left side of wall)
+    if (entity.vx >= 0 && prevX + entity.width <= p.x + 6 && entity.x + entity.width >= p.x) {
       entity.x = p.x - entity.width;
       entity.vx = 0;
-      hitWall = true;
-    } else if (prevX >= p.x + p.width - 2) {
+      hitRight = true;
+      wallPlatform = p;
+      continue;
+    }
+
+    // Swept left collision (landing on right side of wall)
+    if (entity.vx <= 0 && prevX >= p.x + p.width - 6 && entity.x <= p.x + p.width) {
       entity.x = p.x + p.width;
       entity.vx = 0;
-      hitWall = true;
-    } else if (entity.vx > 0) {
-      entity.x = p.x - entity.width;
-      entity.vx = 0;
-      hitWall = true;
-    } else if (entity.vx < 0) {
-      entity.x = p.x + p.width;
-      entity.vx = 0;
-      hitWall = true;
+      hitLeft = true;
+      wallPlatform = p;
+      continue;
+    }
+
+    if (checkAABB(entity, p)) {
+      const distLeft = Math.abs(entity.x + entity.width - p.x);
+      const distRight = Math.abs(entity.x - (p.x + p.width));
+      if (distLeft < distRight) {
+        entity.x = p.x - entity.width;
+        if (entity.vx > 0) entity.vx = 0;
+        hitRight = true;
+        wallPlatform = p;
+      } else {
+        entity.x = p.x + p.width;
+        if (entity.vx < 0) entity.vx = 0;
+        hitLeft = true;
+        wallPlatform = p;
+      }
     }
   }
 
-  return hitWall;
+  return { hitLeft, hitRight, wallPlatform };
 }
 
 /**
- * Resolves vertical collisions (floor landing and ceiling walking) with swept
- * anti-tunneling checks based on prevY.
+ * Resolves vertical collisions (floor landing and ceiling walking) using prevY.
  */
 export function resolveVerticalCollisions(entity, platforms, prevY) {
   let onFloor = false;
@@ -99,7 +107,6 @@ export function resolveVerticalCollisions(entity, platforms, prevY) {
     const overlapsX = entity.x < p.x + p.width && entity.x + entity.width > p.x;
     if (!overlapsX) continue;
 
-    // Swept downward collision (landing on top of platform)
     if (entity.vy >= 0 && prevY + entity.height <= p.y + 6 && entity.y + entity.height >= p.y) {
       entity.y = p.y - entity.height;
       entity.vy = 0;
@@ -108,7 +115,6 @@ export function resolveVerticalCollisions(entity, platforms, prevY) {
       continue;
     }
 
-    // Swept upward collision (landing/walking on underside of platform)
     if (entity.vy <= 0 && prevY >= p.y + p.height - 6 && entity.y <= p.y + p.height) {
       entity.y = p.y + p.height;
       entity.vy = 0;
@@ -117,11 +123,9 @@ export function resolveVerticalCollisions(entity, platforms, prevY) {
       continue;
     }
 
-    // Fallback overlap separation for edge cases (e.g. gravity flip while grazing edge)
     if (checkAABB(entity, p)) {
       const distTop = Math.abs(entity.y + entity.height - p.y);
       const distBottom = Math.abs(entity.y - (p.y + p.height));
-
       if (distTop < distBottom) {
         entity.y = p.y - entity.height;
         if (entity.vy > 0) entity.vy = 0;

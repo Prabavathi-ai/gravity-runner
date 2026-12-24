@@ -66,13 +66,15 @@ class Game {
         return;
       }
 
-      if (this.input.isFlipTriggered()) {
+      const dirInput = this.input.getGravityDirectionInput();
+      if (dirInput) {
+        this.player.setGravityDirection(dirInput);
+      } else if (this.input.isFlipTriggered()) {
         this.player.flipGravity();
       }
 
       const platforms = this.levels.getCurrentLevel().platforms;
-      const moveDir = this.input.getMoveDirection();
-      this.player.update(dt, platforms, moveDir);
+      this.player.update(dt, platforms);
     } else if (this.state === CONFIG.STATES.PAUSED) {
       if (this.input.isPauseTriggered()) {
         this.setState(CONFIG.STATES.PLAYING);

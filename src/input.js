@@ -32,12 +32,15 @@ export class InputHandler {
   }
 
   isFlipTriggered() {
-    return (
-      this.justPressed.has('Space') ||
-      this.justPressed.has('ArrowUp') ||
-      this.justPressed.has('KeyW') ||
-      this._pointerJustPressed
-    );
+    return this.justPressed.has('Space') || this._pointerJustPressed;
+  }
+
+  getGravityDirectionInput() {
+    if (this.justPressed.has('ArrowDown') || this.justPressed.has('KeyS')) return 'down';
+    if (this.justPressed.has('ArrowUp') || this.justPressed.has('KeyW')) return 'up';
+    if (this.justPressed.has('ArrowLeft') || this.justPressed.has('KeyA')) return 'left';
+    if (this.justPressed.has('ArrowRight') || this.justPressed.has('KeyD')) return 'right';
+    return null;
   }
 
   isPauseTriggered() {
