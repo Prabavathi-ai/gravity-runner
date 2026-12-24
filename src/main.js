@@ -9,6 +9,7 @@ class Game {
   constructor() {
     this.canvas = document.getElementById('game-canvas');
     this.hud = document.getElementById('hud');
+    this.hudLevel = document.getElementById('hud-level');
     this.hudScore = document.getElementById('hud-score');
     this.finalScore = document.getElementById('final-score');
     this.menuOverlay = document.getElementById('menu-overlay');
@@ -45,10 +46,8 @@ class Game {
   }
 
   restart() {
-    this.score = 0;
-    if (this.hudScore) this.hudScore.textContent = '0000';
-    const level = this.levels.loadLevel(this.levels.currentIndex);
-    this.player.reset(level.spawn.x, level.spawn.y);
+    const spawn = this.levels.activeSpawn || this.levels.getCurrentLevel().spawn;
+    this.player.reset(spawn.x, spawn.y);
     this.setState(CONFIG.STATES.PLAYING);
   }
 
@@ -101,8 +100,10 @@ class Game {
 
       this.levels.update(dt);
       const currentLevel = this.levels.getCurrentLevel();
+      const activePlatforms = this.levels.getActivePlatforms();
       this.player.applyGravityZones(currentLevel.gravityZones || [], dt);
-      this.player.update(dt, currentLevel.platforms);
+      this.player.update(dt, activePlatforms);
+      this.levels.checkCheckpoints(this.player);
 
       const gained = this.levels.checkCrystalCollection(this.player);
       if (gained > 0) {
@@ -121,7 +122,11 @@ class Game {
         if (this.hudScore) {
           this.hudScore.textContent = String(this.score).padStart(4, '0');
         }
-        const level = this.levels.loadLevel(this.levels.currentIndex);
+        const nextIndex = (this.levels.currentIndex + 1) % 2;
+        const level = this.levels.loadLevel(nextIndex);
+        if (this.hudLevel) {
+          this.hudLevel.textContent = String(level.id).padStart(2, '0');
+        }
         this.player.reset(level.spawn.x, level.spawn.y);
       }
     } else if (this.state === CONFIG.STATES.PAUSED) {

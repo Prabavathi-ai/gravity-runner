@@ -36,6 +36,73 @@ export const LEVELS = [
     ],
     portal: { x: 840, y: 145, radius: 34 },
   },
+  {
+    id: 2,
+    name: 'Neon Hazard Zone',
+    spawn: { x: 96, y: 396 },
+    platforms: [
+      // Safe outer containment
+      { x: 0, y: 480, width: 960, height: 60, neon: 'purple' },
+      { x: 0, y: 0, width: 960, height: 60, neon: 'blue' },
+      { x: 0, y: 60, width: 48, height: 420, neon: 'blue' },
+      { x: 912, y: 60, width: 48, height: 420, neon: 'purple' },
+
+      // Solid + disappearing platforms
+      { x: 160, y: 390, width: 130, height: 20, neon: 'blue' },
+      {
+        x: 340,
+        y: 320,
+        width: 130,
+        height: 20,
+        neon: 'purple',
+        disappear: { cycle: 4.0, onDuration: 2.6, phase: 0 },
+      },
+      { x: 515, y: 260, width: 110, height: 20, neon: 'blue' }, // Checkpoint platform
+      {
+        x: 660,
+        y: 330,
+        width: 130,
+        height: 20,
+        neon: 'purple',
+        disappear: { cycle: 4.0, onDuration: 2.5, phase: 1.8 },
+      },
+      {
+        x: 260,
+        y: 165,
+        width: 150,
+        height: 20,
+        neon: 'blue',
+        moving: { axis: 'x', range: 70, speed: 1.8, pattern: 'sine', phase: 0 },
+      },
+      { x: 670, y: 155, width: 170, height: 20, neon: 'purple' },
+    ],
+    hazards: [
+      { id: 'h2-spikes', type: 'spikes', x: 350, y: 462, width: 112, height: 18 },
+      { id: 'h2-laser-1', type: 'laser', x: 310, y: 60, width: 8, height: 210, period: 3.2, activeDuration: 1.4, phase: 0 },
+      { id: 'h2-laser-2', type: 'laser', x: 640, y: 260, width: 8, height: 220, period: 3.0, activeDuration: 1.2, phase: 1.4 },
+      { id: 'h2-barrier', type: 'barrier', x: 560, y: 115, width: 18, height: 95, axis: 'y', range: 45, speed: 2.2, phase: 0 },
+      { id: 'h2-blade', type: 'blade', x: 760, y: 410, radius: 24, rotSpeed: 5.0 },
+    ],
+    gravityZones: [
+      { id: 'z2-red', x: 180, y: 225, width: 105, height: 95, type: 'reverse' },
+      { id: 'z2-purple', x: 460, y: 110, width: 85, height: 85, type: 'rotate' },
+    ],
+    checkpoints: [
+      { id: 'cp-1', x: 570, y: 230 },
+    ],
+    crystals: [
+      { id: 'c2-1', x: 225, y: 355, value: 100, hidden: false },
+      { id: 'c2-2', x: 405, y: 285, value: 100, hidden: false },
+      { id: 'c2-3', x: 725, y: 295, value: 100, hidden: false },
+      { id: 'c2-4', x: 335, y: 130, value: 100, hidden: false },
+      { id: 'h2-1', x: 865, y: 430, value: 250, hidden: true },
+    ],
+    hints: [
+      { x: 570, y: 205, text: 'CHECKPOINT' },
+      { x: 755, y: 105, text: 'SECTOR 02 EXIT' },
+    ],
+    portal: { x: 840, y: 110, radius: 32 },
+  },
 ];
 
 const ZONE_STYLES = {
@@ -64,7 +131,13 @@ export class LevelManager {
       p.baseY = p.y;
       p.dx = 0;
       p.dy = 0;
+      p.solid = true;
+      p.warning = false;
     }
+    for (const cp of level.checkpoints || []) {
+      cp.reached = false;
+    }
+    this.activeSpawn = { ...level.spawn };
     for (const h of level.hazards || []) {
       h.baseX = h.x;
       h.baseY = h.y;
@@ -96,6 +169,16 @@ export class LevelManager {
     const level = this.getCurrentLevel();
 
     for (const p of level.platforms) {
+      if (p.disappear) {
+        const { cycle, onDuration, phase = 0 } = p.disappear;
+        const m = (this.time + phase) % cycle;
+        p.solid = m < onDuration;
+        p.warning = p.solid && m > onDuration - 0.7;
+      } else {
+        p.solid = true;
+        p.warning = false;
+      }
+
       if (!p.moving) {
         p.dx = 0;
         p.dy = 0;
@@ -219,6 +302,22 @@ export class LevelManager {
     return Math.hypot(pcx - portal.x, pcy - portal.y) <= portal.radius + 14;
   }
 
+  checkCheckpoints(player) {
+    const level = this.getCurrentLevel();
+    const pcx = player.x + player.width / 2;
+    const pcy = player.y + player.height / 2;
+    for (const cp of level.checkpoints || []) {
+      if (!cp.reached && Math.hypot(pcx - cp.x, pcy - cp.y) <= 36) {
+        cp.reached = true;
+        this.activeSpawn = { x: cp.x - player.width / 2, y: cp.y - player.height / 2 };
+      }
+    }
+  }
+
+  getActivePlatforms() {
+    return this.getCurrentLevel().platforms.filter((p) => p.solid !== false);
+  }
+
   render(ctx) {
     const level = this.getCurrentLevel();
     const pulse = 0.75 + 0.25 * Math.sin(this.time * 4);
@@ -251,7 +350,21 @@ export class LevelManager {
         ctx.restore();
       }
 
-      // Main platform body
+      // Main platform body (handle disappearing platform states)
+      if (p.disappear && !p.solid) {
+        ctx.save();
+        ctx.strokeStyle = neonColor;
+        ctx.globalAlpha = 0.22;
+        ctx.setLineDash([5, 5]);
+        ctx.strokeRect(p.x + 1, p.y + 1, p.width - 2, p.height - 2);
+        ctx.restore();
+        continue;
+      }
+
+      ctx.save();
+      if (p.warning) {
+        ctx.globalAlpha = 0.45 + 0.45 * Math.sin(this.time * 28);
+      }
       ctx.fillStyle = CONFIG.COLORS.PLATFORM_FILL;
       ctx.shadowColor = neonColor;
       ctx.shadowBlur = p.moving ? 18 * pulse + 6 : 14;
@@ -266,6 +379,29 @@ export class LevelManager {
       ctx.shadowBlur = 0;
       ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
       ctx.fillRect(p.x + 4, p.y + 3, Math.max(0, p.width - 8), 2);
+      ctx.restore();
+    }
+
+    // Checkpoints
+    for (const cp of level.checkpoints || []) {
+      ctx.save();
+      const color = cp.reached ? '#00f3ff' : '#94a3b8';
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = cp.reached ? 16 : 6;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(cp.x, cp.y + 28);
+      ctx.lineTo(cp.x, cp.y - 10);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cp.x, cp.y - 10);
+      ctx.lineTo(cp.x + 18, cp.y - 2);
+      ctx.lineTo(cp.x, cp.y + 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
     }
 
     // Animated hazards with unique visual identities
