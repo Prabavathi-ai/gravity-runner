@@ -51,6 +51,18 @@
         <p class="game-subtitle">Press <kbd>P</kbd> or <kbd>ESC</kbd> to resume</p>
       </div>
     </div>
+
+    <!-- Game Over Overlay -->
+    <div id="gameover-overlay" class="overlay hidden">
+      <div class="menu-card compact">
+        <div class="badge danger">CRITICAL FAILURE</div>
+        <h2 class="gameover-title">SIGNAL LOST</h2>
+        <p class="game-subtitle">Final Score: <strong id="final-score">0000</strong></p>
+        <button id="retry-btn" class="neon-btn danger-btn" type="button">
+          <span>RETRY RUN</span>
+        </button>
+      </div>
+    </div>
   </div>
 
   <script type="module" src="src/main.js"></script>

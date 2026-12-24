@@ -10,11 +10,15 @@ class Game {
     this.canvas = document.getElementById('game-canvas');
     this.hud = document.getElementById('hud');
     this.hudScore = document.getElementById('hud-score');
+    this.finalScore = document.getElementById('final-score');
     this.menuOverlay = document.getElementById('menu-overlay');
     this.pauseOverlay = document.getElementById('pause-overlay');
+    this.gameoverOverlay = document.getElementById('gameover-overlay');
     this.startBtn = document.getElementById('start-btn');
+    this.retryBtn = document.getElementById('retry-btn');
 
     this.score = 0;
+    this.shakeTimer = 0;
 
     this.renderer = new Renderer(this.canvas);
     this.input = new InputHandler();
@@ -33,7 +37,19 @@ class Game {
       }
     });
 
+    if (this.retryBtn) {
+      this.retryBtn.addEventListener('click', () => this.restart());
+    }
+
     this.loop = this.loop.bind(this);
+  }
+
+  restart() {
+    this.score = 0;
+    if (this.hudScore) this.hudScore.textContent = '0000';
+    const level = this.levels.loadLevel(this.levels.currentIndex);
+    this.player.reset(level.spawn.x, level.spawn.y);
+    this.setState(CONFIG.STATES.PLAYING);
   }
 
   start() {
@@ -45,10 +61,17 @@ class Game {
     this.state = newState;
     const isPlaying = newState === CONFIG.STATES.PLAYING;
     const isPaused = newState === CONFIG.STATES.PAUSED;
+    const isGameOver = newState === CONFIG.STATES.GAME_OVER;
 
     this.hud.classList.toggle('hidden', !isPlaying && !isPaused);
     this.menuOverlay.classList.toggle('hidden', newState !== CONFIG.STATES.MENU);
     this.pauseOverlay.classList.toggle('hidden', !isPaused);
+    if (this.gameoverOverlay) {
+      this.gameoverOverlay.classList.toggle('hidden', !isGameOver);
+    }
+    if (isGameOver && this.finalScore) {
+      this.finalScore.textContent = String(this.score).padStart(4, '0');
+    }
   }
 
   update(dt) {
@@ -88,18 +111,38 @@ class Game {
           this.hudScore.textContent = String(this.score).padStart(4, '0');
         }
       }
+
+      const hitHazard = this.levels.checkHazardCollision(this.player);
+      if (hitHazard) {
+        this.shakeTimer = 0.25;
+        this.setState(CONFIG.STATES.GAME_OVER);
+      }
     } else if (this.state === CONFIG.STATES.PAUSED) {
       if (this.input.isPauseTriggered()) {
         this.setState(CONFIG.STATES.PLAYING);
+      }
+    } else if (this.state === CONFIG.STATES.GAME_OVER) {
+      if (this.shakeTimer > 0) {
+        this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+      }
+      if (this.input.isFlipTriggered()) {
+        this.restart();
       }
     }
   }
 
   render() {
+    const ctx = this.renderer.ctx;
+    ctx.save();
+    if (this.shakeTimer > 0) {
+      const mag = this.shakeTimer * 28;
+      ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+    }
     this.renderer.clear();
-    this.particles.render(this.renderer.ctx);
-    this.levels.render(this.renderer.ctx);
-    this.player.render(this.renderer.ctx, this.levels.getCurrentLevel().platforms);
+    this.particles.render(ctx);
+    this.levels.render(ctx);
+    this.player.render(ctx, this.levels.getCurrentLevel().platforms);
+    ctx.restore();
   }
 
   loop(timestamp) {

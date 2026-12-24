@@ -39,7 +39,18 @@ export const LEVELS = [
         moving: { axis: 'x', range: 120, speed: 2.3, pattern: 'sine', phase: Math.PI / 2 },
       },
     ],
-    hazards: [],
+    hazards: [
+      // Spikes on floor
+      { id: 'h-spikes', type: 'spikes', x: 350, y: 462, width: 96, height: 18 },
+      // Pulsing laser beam
+      { id: 'h-laser', type: 'laser', x: 590, y: 60, width: 8, height: 185, period: 3.0, activeDuration: 1.4, phase: 0 },
+      // Electric trap between pylons
+      { id: 'h-electric', type: 'electric', x: 185, y: 210, width: 100, height: 18 },
+      // Moving barrier
+      { id: 'h-barrier', type: 'barrier', x: 520, y: 310, width: 18, height: 90, axis: 'y', range: 55, speed: 2.0, phase: 0 },
+      // Rotating energy blade
+      { id: 'h-blade', type: 'blade', x: 825, y: 310, radius: 26, rotSpeed: 4.5 },
+    ],
     gravityZones: [
       { id: 'z-blue', x: 110, y: 120, width: 145, height: 145, type: 'attract' },
       { id: 'z-red', x: 420, y: 215, width: 120, height: 110, type: 'reverse' },
@@ -85,6 +96,13 @@ export class LevelManager {
       p.baseY = p.y;
       p.dx = 0;
       p.dy = 0;
+    }
+    for (const h of level.hazards || []) {
+      h.baseX = h.x;
+      h.baseY = h.y;
+      h.angle = 0;
+      h.active = true;
+      h.warning = false;
     }
     for (const c of level.crystals || []) {
       c.collected = false;
@@ -132,6 +150,21 @@ export class LevelManager {
 
       p.dx = p.x - prevX;
       p.dy = p.y - prevY;
+    }
+
+    // Update animated hazards
+    for (const h of level.hazards || []) {
+      if (h.type === 'laser') {
+        const cycle = (this.time + (h.phase || 0)) % h.period;
+        h.active = cycle < h.activeDuration;
+        h.warning = !h.active && cycle > h.period - 0.6;
+      } else if (h.type === 'barrier') {
+        const offset = Math.sin(this.time * h.speed + (h.phase || 0)) * h.range;
+        if (h.axis === 'x') h.x = h.baseX + offset;
+        else h.y = h.baseY + offset;
+      } else if (h.type === 'blade') {
+        h.angle = (h.angle || 0) + h.rotSpeed * dt;
+      }
     }
 
     // Update crystal collection animations
@@ -185,6 +218,31 @@ export class LevelManager {
     return gained;
   }
 
+  checkHazardCollision(player) {
+    const level = this.getCurrentLevel();
+    // Slightly forgiving player hitbox (4px inset) for fair arcade feel
+    const px = player.x + 4;
+    const py = player.y + 4;
+    const pw = player.width - 8;
+    const ph = player.height - 8;
+    const pcx = player.x + player.width / 2;
+    const pcy = player.y + player.height / 2;
+
+    for (const h of level.hazards || []) {
+      if (h.type === 'laser' && !h.active) continue;
+
+      if (h.type === 'blade') {
+        const dist = Math.hypot(pcx - h.x, pcy - h.y);
+        if (dist < h.radius + Math.min(pw, ph) * 0.42) return h;
+      } else {
+        if (px < h.x + h.width && px + pw > h.x && py < h.y + h.height && py + ph > h.y) {
+          return h;
+        }
+      }
+    }
+    return null;
+  }
+
   render(ctx) {
     const level = this.getCurrentLevel();
     const pulse = 0.75 + 0.25 * Math.sin(this.time * 4);
@@ -234,11 +292,98 @@ export class LevelManager {
       ctx.fillRect(p.x + 4, p.y + 3, Math.max(0, p.width - 8), 2);
     }
 
-    ctx.fillStyle = CONFIG.COLORS.HAZARD;
-    ctx.shadowColor = CONFIG.COLORS.HAZARD;
-    ctx.shadowBlur = 12;
-    for (const hazard of level.hazards) {
-      ctx.fillRect(hazard.x, hazard.y, hazard.width, hazard.height);
+    // Animated hazards with unique visual identities
+    for (const h of level.hazards || []) {
+      ctx.save();
+      if (h.type === 'spikes') {
+        const count = Math.max(1, Math.floor(h.width / 16));
+        const step = h.width / count;
+        ctx.fillStyle = '#ff2a6d';
+        ctx.shadowColor = '#ff2a6d';
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        for (let i = 0; i < count; i++) {
+          const sx = h.x + i * step;
+          ctx.moveTo(sx, h.y + h.height);
+          ctx.lineTo(sx + step / 2, h.y);
+          ctx.lineTo(sx + step, h.y + h.height);
+        }
+        ctx.closePath();
+        ctx.fill();
+      } else if (h.type === 'laser') {
+        // Emitter cap
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(h.x - 6, h.y - 4, h.width + 12, 8);
+        if (h.active) {
+          ctx.fillStyle = '#ff2a6d';
+          ctx.shadowColor = '#ff2a6d';
+          ctx.shadowBlur = 20;
+          ctx.fillRect(h.x, h.y, h.width, h.height);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(h.x + 2, h.y, Math.max(1, h.width - 4), h.height);
+        } else if (h.warning) {
+          ctx.strokeStyle = '#ff2a6d';
+          ctx.globalAlpha = 0.4 + 0.4 * Math.sin(this.time * 30);
+          ctx.setLineDash([6, 6]);
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(h.x + h.width / 2, h.y);
+          ctx.lineTo(h.x + h.width / 2, h.y + h.height);
+          ctx.stroke();
+        }
+      } else if (h.type === 'electric') {
+        const midY = h.y + h.height / 2;
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(h.x - 4, midY - 6, 8, 12);
+        ctx.fillRect(h.x + h.width - 4, midY - 6, 8, 12);
+
+        ctx.strokeStyle = '#38bdf8';
+        ctx.shadowColor = '#00f3ff';
+        ctx.shadowBlur = 14;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(h.x, midY);
+        const segs = 6;
+        for (let i = 1; i < segs; i++) {
+          const lx = h.x + (h.width * i) / segs;
+          const jitter = Math.sin(this.time * 40 + i * 7.3) * 7;
+          ctx.lineTo(lx, midY + jitter);
+        }
+        ctx.lineTo(h.x + h.width, midY);
+        ctx.stroke();
+      } else if (h.type === 'barrier') {
+        ctx.fillStyle = '#2d0a1a';
+        ctx.strokeStyle = '#ff2a6d';
+        ctx.shadowColor = '#ff2a6d';
+        ctx.shadowBlur = 14;
+        ctx.lineWidth = 2;
+        ctx.fillRect(h.x, h.y, h.width, h.height);
+        ctx.strokeRect(h.x, h.y, h.width, h.height);
+      } else if (h.type === 'blade') {
+        ctx.translate(h.x, h.y);
+        ctx.rotate(h.angle || 0);
+        ctx.fillStyle = '#ff2a6d';
+        ctx.shadowColor = '#ff2a6d';
+        ctx.shadowBlur = 16;
+        const teeth = 8;
+        ctx.beginPath();
+        for (let i = 0; i < teeth * 2; i++) {
+          const r = i % 2 === 0 ? h.radius : h.radius * 0.52;
+          const a = (Math.PI * i) / teeth;
+          const bx = Math.cos(a) * r;
+          const by = Math.sin(a) * r;
+          if (i === 0) ctx.moveTo(bx, by);
+          else ctx.lineTo(bx, by);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(0, 0, h.radius * 0.28, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     }
 
     // Special gravity zones
