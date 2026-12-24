@@ -13,6 +13,8 @@ export class Player {
 
     // 1 = normal (down), -1 = inverted (up)
     this.gravityDirection = 1;
+    this.renderGravityScale = 1; // Smoothly interpolated toward gravityDirection
+    this.flipCooldown = 0;
     this.facing = 1; // 1 = right, -1 = left
     this.isGrounded = false;
     this.wasGrounded = false;
@@ -29,23 +31,52 @@ export class Player {
     this.trailSpawnTimer = 0;
     this.maxTrailLength = 16;
 
-    // Impact sparks on landing
+    // Impact sparks & gravity flip shockwaves
     this.sparks = [];
+    this.shockwaves = [];
   }
 
   flipGravity() {
+    if (this.flipCooldown > 0) return false;
+
     this.gravityDirection *= -1;
+    this.flipCooldown = 0.12;
     this.isGrounded = false;
-    // Kick impulse for crisp feel
-    this.vy = this.gravityDirection * 120;
+    // Crisp kick impulse toward the new gravity direction
+    this.vy = this.gravityDirection * 180;
     // Stretch vertically on launch/flip
-    this.scaleX = 0.78;
-    this.scaleY = 1.24;
+    this.scaleX = 0.72;
+    this.scaleY = 1.3;
     this.animState = 'jumping';
+
+    // Spawn shockwave ring and energy burst
+    const cx = this.x + this.width / 2;
+    const cy = this.y + this.height / 2;
+    const color = this.gravityDirection === 1 ? CONFIG.COLORS.PLATFORM_BLUE : CONFIG.COLORS.PLATFORM_PURPLE;
+    this.shockwaves.push({ x: cx, y: cy, radius: 10, maxRadius: 68, life: 1, color });
+    for (let i = 0; i < 12; i++) {
+      const angle = (Math.PI * 2 * i) / 12 + Math.random() * 0.25;
+      const speed = 90 + Math.random() * 110;
+      this.sparks.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life: 1,
+        color,
+      });
+    }
+    return true;
   }
 
   update(dt, platforms = [], moveDir = 0) {
     this.wasGrounded = this.isGrounded;
+    if (this.flipCooldown > 0) {
+      this.flipCooldown = Math.max(0, this.flipCooldown - dt);
+    }
+
+    // Smooth visual gravity flip interpolation
+    this.renderGravityScale += (this.gravityDirection - this.renderGravityScale) * Math.min(1, 18 * dt);
 
     // Horizontal movement (smooth acceleration/deceleration)
     const targetVx = moveDir * CONFIG.RUN_SPEED;
@@ -57,23 +88,38 @@ export class Player {
     }
 
     // Move X and resolve horizontal collisions
+    const prevX = this.x;
     this.x += this.vx * dt;
     this.x = Math.max(0, Math.min(CONFIG.VIRTUAL_WIDTH - this.width, this.x));
     for (const p of platforms) {
       if (checkAABB(this, p)) {
-        if (this.vx > 0) this.x = p.x - this.width;
+        if (prevX + this.width <= p.x + 2) this.x = p.x - this.width;
+        else if (prevX >= p.x + p.width - 2) this.x = p.x + p.width;
+        else if (this.vx > 0) this.x = p.x - this.width;
         else if (this.vx < 0) this.x = p.x + p.width;
         this.vx = 0;
       }
     }
 
-    // Apply gravity and move Y
+    // Apply gravity and move Y with swept anti-tunneling check
+    const prevY = this.y;
     applyGravity(this, dt);
     this.y += this.vy * dt;
     this.isGrounded = false;
 
     for (const p of platforms) {
-      if (checkAABB(this, p)) {
+      const overlapsX = this.x < p.x + p.width && this.x + this.width > p.x;
+      if (!overlapsX) continue;
+
+      if (this.vy >= 0 && prevY + this.height <= p.y + 4 && this.y + this.height >= p.y) {
+        this.y = p.y - this.height;
+        this.vy = 0;
+        if (this.gravityDirection === 1) this.isGrounded = true;
+      } else if (this.vy <= 0 && prevY >= p.y + p.height - 4 && this.y <= p.y + p.height) {
+        this.y = p.y + p.height;
+        this.vy = 0;
+        if (this.gravityDirection === -1) this.isGrounded = true;
+      } else if (checkAABB(this, p)) {
         if (this.vy > 0) {
           this.y = p.y - this.height;
           this.vy = 0;
@@ -122,9 +168,21 @@ export class Player {
     this.scaleX += (1 - this.scaleX) * Math.min(1, 14 * dt);
     this.scaleY += (1 - this.scaleY) * Math.min(1, 14 * dt);
 
-    // Update energy trail
+    // Update energy trail & effects
     this._updateTrail(dt);
     this._updateSparks(dt);
+    this._updateShockwaves(dt);
+  }
+
+  _updateShockwaves(dt) {
+    for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+      const sw = this.shockwaves[i];
+      sw.radius += (sw.maxRadius - sw.radius) * Math.min(1, 10 * dt);
+      sw.life -= dt * 3.5;
+      if (sw.life <= 0) {
+        this.shockwaves.splice(i, 1);
+      }
+    }
   }
 
   _updateTrail(dt) {
@@ -209,8 +267,24 @@ export class Player {
   render(ctx, platforms = []) {
     this._renderShadow(ctx, platforms);
     this._renderTrail(ctx);
+    this._renderShockwaves(ctx);
     this._renderSparks(ctx);
     this._renderCharacter(ctx);
+  }
+
+  _renderShockwaves(ctx) {
+    ctx.save();
+    for (const sw of this.shockwaves) {
+      ctx.globalAlpha = sw.life * 0.7;
+      ctx.strokeStyle = sw.color;
+      ctx.shadowColor = sw.color;
+      ctx.shadowBlur = 16;
+      ctx.lineWidth = Math.max(1, sw.life * 4);
+      ctx.beginPath();
+      ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   _renderShadow(ctx, platforms) {
@@ -299,7 +373,7 @@ export class Player {
 
     ctx.save();
     ctx.translate(cx, cy + bobY);
-    ctx.scale(this.facing * this.scaleX, this.gravityDirection * this.scaleY);
+    ctx.scale(this.facing * this.scaleX, this.renderGravityScale * this.scaleY);
     ctx.rotate(torsoLean);
 
     // Thruster pack glow
@@ -389,6 +463,8 @@ export class Player {
     this.vx = 0;
     this.vy = 0;
     this.gravityDirection = 1;
+    this.renderGravityScale = 1;
+    this.flipCooldown = 0;
     this.facing = 1;
     this.isGrounded = false;
     this.wasGrounded = false;
@@ -399,5 +475,6 @@ export class Player {
     this.scaleY = 1;
     this.trail = [];
     this.sparks = [];
+    this.shockwaves = [];
   }
 }
