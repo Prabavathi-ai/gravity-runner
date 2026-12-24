@@ -220,6 +220,67 @@ export const LEVELS = [
     ],
     portal: { x: 840, y: 125, radius: 34 },
   },
+  {
+    id: 5,
+    name: 'The Gravity Core',
+    isFinal: true,
+    core: { x: 480, y: 270, radius: 62 },
+    spawn: { x: 96, y: 396 },
+    platforms: [
+      // Outer containment
+      { x: 0, y: 480, width: 960, height: 60, neon: 'blue' },
+      { x: 0, y: 0, width: 960, height: 60, neon: 'purple' },
+      { x: 0, y: 60, width: 48, height: 420, neon: 'purple' },
+      { x: 912, y: 60, width: 48, height: 420, neon: 'blue' },
+
+      // Orbiting moving & collapsing platforms around the Gravity Core
+      {
+        x: 150,
+        y: 350,
+        width: 125,
+        height: 20,
+        neon: 'blue',
+        moving: { axis: 'y', range: 85, speed: 1.9, pattern: 'sine', phase: 0 },
+      },
+      {
+        x: 685,
+        y: 350,
+        width: 125,
+        height: 20,
+        neon: 'purple',
+        moving: { axis: 'y', range: 85, speed: 1.9, pattern: 'sine', phase: Math.PI },
+      },
+      { x: 395, y: 118, width: 170, height: 20, neon: 'purple', collapsing: true },
+      { x: 395, y: 405, width: 170, height: 20, neon: 'blue', collapsing: true },
+      { x: 750, y: 140, width: 135, height: 20, neon: 'blue' },
+    ],
+    hazards: [
+      { id: 'h5-laser-l', type: 'laser', x: 315, y: 60, width: 8, height: 145, period: 2.8, activeDuration: 1.2, phase: 0 },
+      { id: 'h5-laser-r', type: 'laser', x: 638, y: 335, width: 8, height: 145, period: 2.8, activeDuration: 1.2, phase: 1.4 },
+      { id: 'h5-blade-1', type: 'blade', x: 335, y: 380, radius: 22, rotSpeed: 5.8 },
+      { id: 'h5-blade-2', type: 'blade', x: 625, y: 155, radius: 22, rotSpeed: -5.8 },
+      { id: 'h5-spikes', type: 'spikes', x: 432, y: 462, width: 96, height: 18 },
+    ],
+    gravityZones: [
+      { id: 'z5-attract', x: 405, y: 195, width: 150, height: 150, type: 'attract' },
+      { id: 'z5-rotate', x: 100, y: 115, width: 100, height: 100, type: 'rotate' },
+      { id: 'z5-reverse', x: 760, y: 345, width: 100, height: 100, type: 'reverse' },
+    ],
+    checkpoints: [
+      { id: 'cp-5', x: 480, y: 92 },
+    ],
+    crystals: [
+      { id: 'c5-1', x: 212, y: 200, value: 150, hidden: false },
+      { id: 'c5-2', x: 480, y: 88, value: 150, hidden: false },
+      { id: 'c5-3', x: 748, y: 300, value: 150, hidden: false },
+      { id: 'h5-1', x: 88, y: 435, value: 300, hidden: true },
+    ],
+    hints: [
+      { x: 480, y: 182, text: 'THE GRAVITY CORE' },
+      { x: 820, y: 90, text: 'FINAL ESCAPE' },
+    ],
+    portal: { x: 845, y: 105, radius: 34 },
+  },
 ];
 
 const ZONE_STYLES = {
@@ -732,6 +793,53 @@ export class LevelManager {
       ctx.lineTo(-r * 0.35, 0);
       ctx.closePath();
       ctx.fill();
+      ctx.restore();
+    }
+
+    // Central Gravity Core (Level 5 boss centerpiece)
+    if (level.core) {
+      const { x, y, radius } = level.core;
+      const collectedCount = (level.crystals || []).filter((c) => c.collected).length;
+      const stage = Math.min(3, 1 + Math.floor(collectedCount / 1.5));
+      const coreColor = stage === 3 ? '#ff2a6d' : stage === 2 ? '#b829ff' : '#00f3ff';
+      const spinSpeed = 0.8 + stage * 0.9;
+
+      ctx.save();
+      ctx.translate(x, y);
+
+      const coreGlow = ctx.createRadialGradient(0, 0, radius * 0.15, 0, 0, radius * 1.55);
+      coreGlow.addColorStop(0, '#ffffff');
+      coreGlow.addColorStop(0.3, coreColor);
+      coreGlow.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = coreGlow;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 1.55, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = coreColor;
+      ctx.shadowColor = coreColor;
+      ctx.shadowBlur = 22;
+      ctx.lineWidth = 3;
+      ctx.rotate(this.time * spinSpeed);
+      ctx.setLineDash([18, 12]);
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.rotate(-this.time * spinSpeed * 2.1);
+      ctx.lineWidth = 2;
+      ctx.setLineDash([10, 8]);
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 0.68, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.rotate(this.time * spinSpeed * 1.1);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 11px Orbitron, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`STAGE ${stage}/3`, 0, 0);
       ctx.restore();
     }
 

@@ -187,9 +187,10 @@ body {
   box-shadow: 0 0 34px rgba(255, 42, 109, 0.75);
 }
 
-#gameover-overlay {
+#gameover-overlay,
+#victory-overlay {
   inset: 0;
-  background: radial-gradient(circle at center, rgba(40, 6, 20, 0.55) 0%, rgba(4, 6, 14, 0.88) 100%);
+  background: radial-gradient(circle at center, rgba(9, 13, 30, 0.55) 0%, rgba(4, 6, 14, 0.88) 100%);
   backdrop-filter: blur(5px);
   -webkit-backdrop-filter: blur(5px);
   z-index: 25;

@@ -12,11 +12,14 @@ class Game {
     this.hudLevel = document.getElementById('hud-level');
     this.hudScore = document.getElementById('hud-score');
     this.finalScore = document.getElementById('final-score');
+    this.victoryScore = document.getElementById('victory-score');
     this.menuOverlay = document.getElementById('menu-overlay');
     this.pauseOverlay = document.getElementById('pause-overlay');
     this.gameoverOverlay = document.getElementById('gameover-overlay');
+    this.victoryOverlay = document.getElementById('victory-overlay');
     this.startBtn = document.getElementById('start-btn');
     this.retryBtn = document.getElementById('retry-btn');
+    this.playAgainBtn = document.getElementById('play-again-btn');
 
     this.score = 0;
     this.shakeTimer = 0;
@@ -41,8 +44,20 @@ class Game {
     if (this.retryBtn) {
       this.retryBtn.addEventListener('click', () => this.restart());
     }
+    if (this.playAgainBtn) {
+      this.playAgainBtn.addEventListener('click', () => this.playAgain());
+    }
 
     this.loop = this.loop.bind(this);
+  }
+
+  playAgain() {
+    this.score = 0;
+    if (this.hudScore) this.hudScore.textContent = '0000';
+    if (this.hudLevel) this.hudLevel.textContent = '01';
+    const level = this.levels.loadLevel(0);
+    this.player.reset(level.spawn.x, level.spawn.y);
+    this.setState(CONFIG.STATES.PLAYING);
   }
 
   restart() {
@@ -61,6 +76,7 @@ class Game {
     const isPlaying = newState === CONFIG.STATES.PLAYING;
     const isPaused = newState === CONFIG.STATES.PAUSED;
     const isGameOver = newState === CONFIG.STATES.GAME_OVER;
+    const isVictory = newState === 'VICTORY';
 
     this.hud.classList.toggle('hidden', !isPlaying && !isPaused);
     this.menuOverlay.classList.toggle('hidden', newState !== CONFIG.STATES.MENU);
@@ -68,8 +84,14 @@ class Game {
     if (this.gameoverOverlay) {
       this.gameoverOverlay.classList.toggle('hidden', !isGameOver);
     }
+    if (this.victoryOverlay) {
+      this.victoryOverlay.classList.toggle('hidden', !isVictory);
+    }
     if (isGameOver && this.finalScore) {
       this.finalScore.textContent = String(this.score).padStart(4, '0');
+    }
+    if (isVictory && this.victoryScore) {
+      this.victoryScore.textContent = String(this.score).padStart(4, '0');
     }
   }
 
@@ -122,12 +144,16 @@ class Game {
         if (this.hudScore) {
           this.hudScore.textContent = String(this.score).padStart(4, '0');
         }
-        const nextIndex = (this.levels.currentIndex + 1) % LEVELS.length;
-        const level = this.levels.loadLevel(nextIndex);
-        if (this.hudLevel) {
-          this.hudLevel.textContent = String(level.id).padStart(2, '0');
+        if (currentLevel.isFinal) {
+          this.setState('VICTORY');
+        } else {
+          const nextIndex = (this.levels.currentIndex + 1) % LEVELS.length;
+          const level = this.levels.loadLevel(nextIndex);
+          if (this.hudLevel) {
+            this.hudLevel.textContent = String(level.id).padStart(2, '0');
+          }
+          this.player.reset(level.spawn.x, level.spawn.y);
         }
-        this.player.reset(level.spawn.x, level.spawn.y);
       }
     } else if (this.state === CONFIG.STATES.PAUSED) {
       if (this.input.isPauseTriggered()) {
