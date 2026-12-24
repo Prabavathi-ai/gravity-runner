@@ -34,6 +34,9 @@ export const LEVELS = [
       { x: 505, y: 235, text: 'SPACE : FLIP TO CEILING' },
       { x: 740, y: 120, text: 'ENTER EXIT PORTAL' },
     ],
+    checkpoints: [
+      { id: 'cp-1a', x: 485, y: 270 },
+    ],
     switches: [
       { id: 'sw-1', x: 320, y: 364, width: 18, height: 16, targetDoor: 'door-1', active: false },
     ],

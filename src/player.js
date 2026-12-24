@@ -82,6 +82,9 @@ export class Player {
     this.dashCooldown = 0;
     this.dashMaxCooldown = 1.2;
     this.dashSpeed = 820;
+
+    // Respawn animation timer
+    this.respawnTimer = 0;
   }
 
   triggerDash() {
@@ -308,6 +311,10 @@ export class Player {
     // Smoothly return squash & stretch back to (1, 1)
     this.scaleX += (1 - this.scaleX) * Math.min(1, 14 * dt);
     this.scaleY += (1 - this.scaleY) * Math.min(1, 14 * dt);
+
+    if (this.respawnTimer > 0) {
+      this.respawnTimer = Math.max(0, this.respawnTimer - dt);
+    }
 
     // Update energy trail & effects
     this._updateTrail(dt);
@@ -556,6 +563,9 @@ export class Player {
     }
 
     ctx.save();
+    if (this.respawnTimer > 0) {
+      ctx.globalAlpha = 0.45 + 0.55 * Math.sin(this.respawnTimer * 30);
+    }
     ctx.translate(cx, cy + bobY);
     ctx.rotate(this.renderAngle);
     ctx.scale(this.facing * this.scaleX, this.scaleY);
@@ -660,6 +670,16 @@ export class Player {
     this.scaleY = 1;
     this.trail = [];
     this.sparks = [];
-    this.shockwaves = [];
+    this.shockwaves = [
+      {
+        x: x + this.width / 2,
+        y: y + this.height / 2,
+        radius: 6,
+        maxRadius: 64,
+        life: 1,
+        color: '#00f3ff',
+      },
+    ];
+    this.respawnTimer = 0.6;
   }
 }
