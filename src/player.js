@@ -1,5 +1,5 @@
 import { CONFIG } from './config.js';
-import { applyGravity } from './physics.js';
+import { applyGravity, checkAABB } from './physics.js';
 
 export class Player {
   constructor(x = 120, y = CONFIG.VIRTUAL_HEIGHT / 2) {
@@ -8,44 +8,396 @@ export class Player {
     this.width = CONFIG.PLAYER_WIDTH;
     this.height = CONFIG.PLAYER_HEIGHT;
 
-    this.vx = CONFIG.RUN_SPEED;
+    this.vx = 0;
     this.vy = 0;
 
     // 1 = normal (down), -1 = inverted (up)
     this.gravityDirection = 1;
+    this.facing = 1; // 1 = right, -1 = left
     this.isGrounded = false;
+    this.wasGrounded = false;
+
+    // Animation state
+    this.animState = 'running'; // 'running' | 'jumping' | 'falling' | 'landing'
+    this.runCycle = 0;
+    this.landingTimer = 0;
+    this.scaleX = 1;
+    this.scaleY = 1;
+
+    // Energy trail history
+    this.trail = [];
+    this.trailSpawnTimer = 0;
+    this.maxTrailLength = 16;
+
+    // Impact sparks on landing
+    this.sparks = [];
   }
 
   flipGravity() {
     this.gravityDirection *= -1;
     this.isGrounded = false;
+    // Kick impulse for crisp feel
+    this.vy = this.gravityDirection * 120;
+    // Stretch vertically on launch/flip
+    this.scaleX = 0.78;
+    this.scaleY = 1.24;
+    this.animState = 'jumping';
   }
 
-  update(dt) {
+  update(dt, platforms = [], moveDir = 0) {
+    this.wasGrounded = this.isGrounded;
+
+    // Horizontal movement (smooth acceleration/deceleration)
+    const targetVx = moveDir * CONFIG.RUN_SPEED;
+    const accel = this.isGrounded ? 18 : 10;
+    this.vx += (targetVx - this.vx) * Math.min(1, accel * dt);
+
+    if (moveDir !== 0) {
+      this.facing = moveDir;
+    }
+
+    // Move X and resolve horizontal collisions
+    this.x += this.vx * dt;
+    this.x = Math.max(0, Math.min(CONFIG.VIRTUAL_WIDTH - this.width, this.x));
+    for (const p of platforms) {
+      if (checkAABB(this, p)) {
+        if (this.vx > 0) this.x = p.x - this.width;
+        else if (this.vx < 0) this.x = p.x + p.width;
+        this.vx = 0;
+      }
+    }
+
+    // Apply gravity and move Y
     applyGravity(this, dt);
     this.y += this.vy * dt;
-    // TODO: Resolve platform collisions and horizontal scrolling
+    this.isGrounded = false;
+
+    for (const p of platforms) {
+      if (checkAABB(this, p)) {
+        if (this.vy > 0) {
+          this.y = p.y - this.height;
+          this.vy = 0;
+          if (this.gravityDirection === 1) this.isGrounded = true;
+        } else if (this.vy < 0) {
+          this.y = p.y + p.height;
+          this.vy = 0;
+          if (this.gravityDirection === -1) this.isGrounded = true;
+        }
+      }
+    }
+
+    // Screen vertical bounds safety
+    if (this.y < 0) {
+      this.y = 0;
+      this.vy = 0;
+      if (this.gravityDirection === -1) this.isGrounded = true;
+    } else if (this.y + this.height > CONFIG.VIRTUAL_HEIGHT) {
+      this.y = CONFIG.VIRTUAL_HEIGHT - this.height;
+      this.vy = 0;
+      if (this.gravityDirection === 1) this.isGrounded = true;
+    }
+
+    // Detect landing
+    if (this.isGrounded && !this.wasGrounded) {
+      this.landingTimer = 0.16;
+      this.scaleX = 1.28;
+      this.scaleY = 0.74;
+      this._spawnLandingSparks();
+    }
+
+    // Update animation state
+    if (this.landingTimer > 0) {
+      this.landingTimer = Math.max(0, this.landingTimer - dt);
+      this.animState = 'landing';
+    } else if (this.isGrounded) {
+      this.animState = 'running';
+      const speedFactor = Math.max(0.45, Math.abs(this.vx) / CONFIG.RUN_SPEED);
+      this.runCycle += dt * 13 * speedFactor;
+    } else {
+      const movingWithGravity = this.vy * this.gravityDirection > 40;
+      this.animState = movingWithGravity ? 'falling' : 'jumping';
+    }
+
+    // Smoothly return squash & stretch back to (1, 1)
+    this.scaleX += (1 - this.scaleX) * Math.min(1, 14 * dt);
+    this.scaleY += (1 - this.scaleY) * Math.min(1, 14 * dt);
+
+    // Update energy trail
+    this._updateTrail(dt);
+    this._updateSparks(dt);
   }
 
-  render(ctx) {
-    ctx.save();
-    ctx.shadowColor = CONFIG.COLORS.PLAYER_GLOW;
-    ctx.shadowBlur = 18;
-    ctx.fillStyle = CONFIG.COLORS.PLAYER;
-    ctx.fillRect(this.x, this.y, this.width, this.height);
+  _updateTrail(dt) {
+    this.trailSpawnTimer += dt;
+    if (this.trailSpawnTimer >= 0.018) {
+      this.trailSpawnTimer = 0;
+      this.trail.push({
+        x: this.x + this.width / 2,
+        y: this.y + this.height / 2,
+        life: 1,
+        color: this.gravityDirection === 1 ? CONFIG.COLORS.PLATFORM_BLUE : CONFIG.COLORS.PLATFORM_PURPLE,
+      });
+      if (this.trail.length > this.maxTrailLength) {
+        this.trail.shift();
+      }
+    }
 
-    // Inner core highlight
-    ctx.shadowBlur = 0;
+    for (let i = this.trail.length - 1; i >= 0; i--) {
+      this.trail[i].life -= dt * 3.8;
+      if (this.trail[i].life <= 0) {
+        this.trail.splice(i, 1);
+      }
+    }
+  }
+
+  _spawnLandingSparks() {
+    const baseY = this.gravityDirection === 1 ? this.y + this.height : this.y;
+    const centerX = this.x + this.width / 2;
+    const color = this.gravityDirection === 1 ? CONFIG.COLORS.PLATFORM_BLUE : CONFIG.COLORS.PLATFORM_PURPLE;
+    for (let i = 0; i < 8; i++) {
+      const angle = (Math.random() - 0.5) * Math.PI;
+      const speed = 70 + Math.random() * 140;
+      this.sparks.push({
+        x: centerX,
+        y: baseY,
+        vx: Math.sin(angle) * speed,
+        vy: -this.gravityDirection * (40 + Math.random() * 90),
+        life: 1,
+        color,
+      });
+    }
+  }
+
+  _updateSparks(dt) {
+    for (let i = this.sparks.length - 1; i >= 0; i--) {
+      const s = this.sparks[i];
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.life -= dt * 3.2;
+      if (s.life <= 0) {
+        this.sparks.splice(i, 1);
+      }
+    }
+  }
+
+  _findShadowSurface(platforms) {
+    const centerX = this.x + this.width / 2;
+    let bestY = this.gravityDirection === 1 ? CONFIG.VIRTUAL_HEIGHT : 0;
+    let minDist = Infinity;
+
+    for (const p of platforms) {
+      if (centerX >= p.x && centerX <= p.x + p.width) {
+        if (this.gravityDirection === 1) {
+          const dist = p.y - (this.y + this.height);
+          if (dist >= -4 && dist < minDist) {
+            minDist = dist;
+            bestY = p.y;
+          }
+        } else {
+          const dist = this.y - (p.y + p.height);
+          if (dist >= -4 && dist < minDist) {
+            minDist = dist;
+            bestY = p.y + p.height;
+          }
+        }
+      }
+    }
+
+    return { y: bestY, dist: Math.max(0, minDist === Infinity ? 180 : minDist) };
+  }
+
+  render(ctx, platforms = []) {
+    this._renderShadow(ctx, platforms);
+    this._renderTrail(ctx);
+    this._renderSparks(ctx);
+    this._renderCharacter(ctx);
+  }
+
+  _renderShadow(ctx, platforms) {
+    const surface = this._findShadowSurface(platforms);
+    const factor = Math.max(0.2, 1 - surface.dist / 260);
+    const rx = (this.width * 0.65) * factor;
+    const ry = 5 * factor;
+
+    ctx.save();
+    ctx.globalAlpha = 0.45 * factor;
+    ctx.fillStyle = this.gravityDirection === 1 ? '#00f3ff' : '#b829ff';
+    ctx.shadowColor = ctx.fillStyle;
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.ellipse(this.x + this.width / 2, surface.y, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  _renderTrail(ctx) {
+    if (this.trail.length < 2) return;
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (let i = 1; i < this.trail.length; i++) {
+      const prev = this.trail[i - 1];
+      const curr = this.trail[i];
+      ctx.globalAlpha = curr.life * 0.55;
+      ctx.strokeStyle = curr.color;
+      ctx.shadowColor = curr.color;
+      ctx.shadowBlur = 14;
+      ctx.lineWidth = Math.max(2, curr.life * 16);
+      ctx.beginPath();
+      ctx.moveTo(prev.x, prev.y);
+      ctx.lineTo(curr.x, curr.y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  _renderSparks(ctx) {
+    ctx.save();
+    for (const s of this.sparks) {
+      ctx.globalAlpha = s.life;
+      ctx.fillStyle = s.color;
+      ctx.shadowColor = s.color;
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, 2.5 * s.life, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  _renderCharacter(ctx) {
+    const cx = this.x + this.width / 2;
+    const cy = this.y + this.height / 2;
+    const accent = this.gravityDirection === 1 ? CONFIG.COLORS.PLATFORM_BLUE : CONFIG.COLORS.PLATFORM_PURPLE;
+    const isMoving = Math.abs(this.vx) > 20;
+
+    // Animation angles
+    let legSwing = 0;
+    let armSwing = 0;
+    let torsoLean = this.facing * 0.12;
+    let bobY = 0;
+
+    if (this.animState === 'running') {
+      const amp = isMoving ? 0.8 : 0.25;
+      legSwing = Math.sin(this.runCycle) * amp;
+      armSwing = -legSwing * 0.85;
+      bobY = Math.abs(Math.cos(this.runCycle)) * -3;
+    } else if (this.animState === 'jumping') {
+      legSwing = 0.55;
+      armSwing = -0.65;
+      torsoLean = this.facing * 0.18;
+    } else if (this.animState === 'falling') {
+      legSwing = 0.35;
+      armSwing = -0.9;
+      torsoLean = this.facing * 0.06;
+    } else if (this.animState === 'landing') {
+      legSwing = 0.2;
+      armSwing = 0.4;
+      bobY = 3;
+    }
+
+    ctx.save();
+    ctx.translate(cx, cy + bobY);
+    ctx.scale(this.facing * this.scaleX, this.gravityDirection * this.scaleY);
+    ctx.rotate(torsoLean);
+
+    // Thruster pack glow
+    ctx.save();
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(-13, -7, 8, 15);
+    ctx.fillStyle = accent;
+    ctx.shadowColor = accent;
+    ctx.shadowBlur = 14;
+    const flameLen = this.animState === 'jumping' ? 14 : 6 + Math.random() * 4;
+    ctx.beginPath();
+    ctx.moveTo(-13, -3);
+    ctx.lineTo(-13 - flameLen, 0.5);
+    ctx.lineTo(-13, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Back leg
+    this._drawLimb(ctx, -2, 8, -legSwing, 15, 5, '#1e293b', accent);
+    // Back arm
+    this._drawLimb(ctx, 0, -4, -armSwing, 12, 4, '#334155', accent);
+
+    // Armored Torso
+    ctx.save();
+    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2;
+    ctx.shadowColor = accent;
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.roundRect(-8, -9, 16, 19, 5);
+    ctx.fill();
+    ctx.stroke();
+
+    // Chest Energy Core
     ctx.fillStyle = '#e0faff';
-    ctx.fillRect(this.x + 6, this.y + 6, this.width - 12, this.height - 12);
+    ctx.beginPath();
+    ctx.arc(2, -1, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Front leg
+    this._drawLimb(ctx, 2, 8, legSwing, 15, 5.5, '#0f172a', accent);
+    // Front arm
+    this._drawLimb(ctx, 2, -4, armSwing, 12, 4.5, '#1e293b', accent);
+
+    // Helmet & Glowing Visor
+    ctx.save();
+    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 1.8;
+    ctx.shadowColor = accent;
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.arc(1, -16, 8.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Visor
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.roundRect(2, -19.5, 8.5, 5, 2.5);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  _drawLimb(ctx, x, y, angle, length, width, fillColor, strokeColor) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.fillStyle = fillColor;
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(-width / 2, 0, width, length, width / 2);
+    ctx.fill();
+    ctx.stroke();
     ctx.restore();
   }
 
   reset(x, y) {
     this.x = x;
     this.y = y;
+    this.vx = 0;
     this.vy = 0;
     this.gravityDirection = 1;
+    this.facing = 1;
     this.isGrounded = false;
+    this.wasGrounded = false;
+    this.animState = 'running';
+    this.runCycle = 0;
+    this.landingTimer = 0;
+    this.scaleX = 1;
+    this.scaleY = 1;
+    this.trail = [];
+    this.sparks = [];
   }
 }

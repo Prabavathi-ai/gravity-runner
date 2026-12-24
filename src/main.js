@@ -70,7 +70,9 @@ class Game {
         this.player.flipGravity();
       }
 
-      this.player.update(dt);
+      const platforms = this.levels.getCurrentLevel().platforms;
+      const moveDir = this.input.getMoveDirection();
+      this.player.update(dt, platforms, moveDir);
     } else if (this.state === CONFIG.STATES.PAUSED) {
       if (this.input.isPauseTriggered()) {
         this.setState(CONFIG.STATES.PLAYING);
@@ -82,7 +84,7 @@ class Game {
     this.renderer.clear();
     this.particles.render(this.renderer.ctx);
     this.levels.render(this.renderer.ctx);
-    this.player.render(this.renderer.ctx);
+    this.player.render(this.renderer.ctx, this.levels.getCurrentLevel().platforms);
   }
 
   loop(timestamp) {

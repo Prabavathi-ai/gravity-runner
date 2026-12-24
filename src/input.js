@@ -44,6 +44,13 @@ export class InputHandler {
     return this.justPressed.has('Escape') || this.justPressed.has('KeyP');
   }
 
+  getMoveDirection() {
+    let dir = 0;
+    if (this.keys.has('ArrowLeft') || this.keys.has('KeyA')) dir -= 1;
+    if (this.keys.has('ArrowRight') || this.keys.has('KeyD')) dir += 1;
+    return dir;
+  }
+
   endFrame() {
     this.justPressed.clear();
     this._pointerJustPressed = false;
