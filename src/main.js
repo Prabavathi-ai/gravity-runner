@@ -9,9 +9,12 @@ class Game {
   constructor() {
     this.canvas = document.getElementById('game-canvas');
     this.hud = document.getElementById('hud');
+    this.hudScore = document.getElementById('hud-score');
     this.menuOverlay = document.getElementById('menu-overlay');
     this.pauseOverlay = document.getElementById('pause-overlay');
     this.startBtn = document.getElementById('start-btn');
+
+    this.score = 0;
 
     this.renderer = new Renderer(this.canvas);
     this.input = new InputHandler();
@@ -77,6 +80,14 @@ class Game {
       const currentLevel = this.levels.getCurrentLevel();
       this.player.applyGravityZones(currentLevel.gravityZones || [], dt);
       this.player.update(dt, currentLevel.platforms);
+
+      const gained = this.levels.checkCrystalCollection(this.player);
+      if (gained > 0) {
+        this.score += gained;
+        if (this.hudScore) {
+          this.hudScore.textContent = String(this.score).padStart(4, '0');
+        }
+      }
     } else if (this.state === CONFIG.STATES.PAUSED) {
       if (this.input.isPauseTriggered()) {
         this.setState(CONFIG.STATES.PLAYING);

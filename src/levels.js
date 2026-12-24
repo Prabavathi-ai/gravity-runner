@@ -45,6 +45,17 @@ export const LEVELS = [
       { id: 'z-red', x: 420, y: 215, width: 120, height: 110, type: 'reverse' },
       { id: 'z-purple', x: 740, y: 85, width: 130, height: 110, type: 'rotate' },
     ],
+    crystals: [
+      // Standard crystals
+      { id: 'c1', x: 260, y: 420, value: 100, hidden: false },
+      { id: 'c2', x: 320, y: 295, value: 100, hidden: false },
+      { id: 'c3', x: 520, y: 420, value: 100, hidden: false },
+      { id: 'c4', x: 750, y: 205, value: 100, hidden: false },
+      { id: 'c5', x: 445, y: 120, value: 100, hidden: false },
+      // Hidden secret crystals (reward 4-way gravity exploration)
+      { id: 'h1', x: 88, y: 92, value: 250, hidden: true },
+      { id: 'h2', x: 878, y: 442, value: 250, hidden: true },
+    ],
   },
 ];
 
@@ -63,6 +74,7 @@ export class LevelManager {
   constructor() {
     this.currentIndex = 0;
     this.time = 0;
+    this.crystalEffects = [];
     this._initPlatforms();
   }
 
@@ -74,6 +86,10 @@ export class LevelManager {
       p.dx = 0;
       p.dy = 0;
     }
+    for (const c of level.crystals || []) {
+      c.collected = false;
+    }
+    this.crystalEffects = [];
   }
 
   getCurrentLevel() {
@@ -117,6 +133,56 @@ export class LevelManager {
       p.dx = p.x - prevX;
       p.dy = p.y - prevY;
     }
+
+    // Update crystal collection animations
+    for (let i = this.crystalEffects.length - 1; i >= 0; i--) {
+      const fx = this.crystalEffects[i];
+      fx.life -= dt * 1.4;
+      fx.radius += 90 * dt;
+      fx.textY -= 36 * dt;
+      for (const s of fx.sparks) {
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+      }
+      if (fx.life <= 0) {
+        this.crystalEffects.splice(i, 1);
+      }
+    }
+  }
+
+  checkCrystalCollection(player) {
+    const level = this.getCurrentLevel();
+    const pcx = player.x + player.width / 2;
+    const pcy = player.y + player.height / 2;
+    let gained = 0;
+
+    for (const c of level.crystals || []) {
+      if (c.collected) continue;
+      const dist = Math.hypot(pcx - c.x, pcy - c.y);
+      if (dist <= 30) {
+        c.collected = true;
+        gained += c.value;
+        const color = c.hidden ? '#facc15' : '#00f3ff';
+        const sparks = [];
+        for (let i = 0; i < 10; i++) {
+          const angle = (Math.PI * 2 * i) / 10 + Math.random() * 0.2;
+          const speed = 70 + Math.random() * 100;
+          sparks.push({ x: c.x, y: c.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed });
+        }
+        this.crystalEffects.push({
+          x: c.x,
+          y: c.y,
+          textY: c.y - 10,
+          label: c.hidden ? `+${c.value} SECRET!` : `+${c.value}`,
+          color,
+          radius: 8,
+          life: 1,
+          sparks,
+        });
+      }
+    }
+
+    return gained;
   }
 
   render(ctx) {
@@ -213,6 +279,69 @@ export class LevelManager {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(style.symbol, cx, cy);
+      ctx.restore();
+    }
+
+    // Collectible energy crystals
+    for (let i = 0; i < (level.crystals || []).length; i++) {
+      const c = level.crystals[i];
+      if (c.collected) continue;
+      const bob = Math.sin(this.time * 3.8 + i * 1.1) * 6;
+      const cy = c.y + bob;
+      const color = c.hidden ? '#facc15' : '#00f3ff';
+      const r = c.hidden ? 11 : 10;
+
+      ctx.save();
+      ctx.translate(c.x, cy);
+      ctx.globalAlpha = c.hidden ? 0.55 + 0.35 * Math.sin(this.time * 6 + i) : 1;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = c.hidden ? 20 : 14;
+      ctx.fillStyle = color;
+
+      // Diamond crystal shape
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 1.3);
+      ctx.lineTo(r * 0.85, 0);
+      ctx.lineTo(0, r * 1.3);
+      ctx.lineTo(-r * 0.85, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      // Inner bright core
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.55);
+      ctx.lineTo(r * 0.35, 0);
+      ctx.lineTo(0, r * 0.55);
+      ctx.lineTo(-r * 0.35, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Crystal collection burst & floating score popups
+    for (const fx of this.crystalEffects) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, fx.life);
+      ctx.strokeStyle = fx.color;
+      ctx.shadowColor = fx.color;
+      ctx.shadowBlur = 14;
+      ctx.lineWidth = Math.max(1, fx.life * 3);
+      ctx.beginPath();
+      ctx.arc(fx.x, fx.y, fx.radius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = fx.color;
+      for (const s of fx.sparks) {
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, Math.max(1, 2.6 * fx.life), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.font = 'bold 13px Orbitron, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(fx.label, fx.x, fx.textY);
       ctx.restore();
     }
 
