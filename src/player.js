@@ -1,5 +1,10 @@
 import { CONFIG } from './config.js';
-import { applyGravity, checkAABB } from './physics.js';
+import {
+  applyGravity,
+  applyHorizontalMovement,
+  resolveHorizontalCollisions,
+  resolveVerticalCollisions,
+} from './physics.js';
 
 export class Player {
   constructor(x = 120, y = CONFIG.VIRTUAL_HEIGHT / 2) {
@@ -78,59 +83,29 @@ export class Player {
     // Smooth visual gravity flip interpolation
     this.renderGravityScale += (this.gravityDirection - this.renderGravityScale) * Math.min(1, 18 * dt);
 
-    // Horizontal movement (smooth acceleration/deceleration)
-    const targetVx = moveDir * CONFIG.RUN_SPEED;
-    const accel = this.isGrounded ? 18 : 10;
-    this.vx += (targetVx - this.vx) * Math.min(1, accel * dt);
+    // Horizontal movement with acceleration & friction
+    applyHorizontalMovement(this, moveDir, dt);
 
     if (moveDir !== 0) {
       this.facing = moveDir;
     }
 
-    // Move X and resolve horizontal collisions
+    // Move X and resolve wall collisions
     const prevX = this.x;
     this.x += this.vx * dt;
     this.x = Math.max(0, Math.min(CONFIG.VIRTUAL_WIDTH - this.width, this.x));
-    for (const p of platforms) {
-      if (checkAABB(this, p)) {
-        if (prevX + this.width <= p.x + 2) this.x = p.x - this.width;
-        else if (prevX >= p.x + p.width - 2) this.x = p.x + p.width;
-        else if (this.vx > 0) this.x = p.x - this.width;
-        else if (this.vx < 0) this.x = p.x + p.width;
-        this.vx = 0;
-      }
-    }
+    resolveHorizontalCollisions(this, platforms, prevX);
 
-    // Apply gravity and move Y with swept anti-tunneling check
+    // Apply gravity and move Y with swept floor/ceiling collision handling
     const prevY = this.y;
     applyGravity(this, dt);
     this.y += this.vy * dt;
-    this.isGrounded = false;
 
-    for (const p of platforms) {
-      const overlapsX = this.x < p.x + p.width && this.x + this.width > p.x;
-      if (!overlapsX) continue;
-
-      if (this.vy >= 0 && prevY + this.height <= p.y + 4 && this.y + this.height >= p.y) {
-        this.y = p.y - this.height;
-        this.vy = 0;
-        if (this.gravityDirection === 1) this.isGrounded = true;
-      } else if (this.vy <= 0 && prevY >= p.y + p.height - 4 && this.y <= p.y + p.height) {
-        this.y = p.y + p.height;
-        this.vy = 0;
-        if (this.gravityDirection === -1) this.isGrounded = true;
-      } else if (checkAABB(this, p)) {
-        if (this.vy > 0) {
-          this.y = p.y - this.height;
-          this.vy = 0;
-          if (this.gravityDirection === 1) this.isGrounded = true;
-        } else if (this.vy < 0) {
-          this.y = p.y + p.height;
-          this.vy = 0;
-          if (this.gravityDirection === -1) this.isGrounded = true;
-        }
-      }
-    }
+    const vertical = resolveVerticalCollisions(this, platforms, prevY);
+    this.onFloor = vertical.onFloor;
+    this.onCeiling = vertical.onCeiling;
+    this.groundPlatform = vertical.surfacePlatform;
+    this.isGrounded = this.gravityDirection === 1 ? vertical.onFloor : vertical.onCeiling;
 
     // Screen vertical bounds safety
     if (this.y < 0) {
