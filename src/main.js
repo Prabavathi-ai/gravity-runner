@@ -119,6 +119,9 @@ class Game {
       } else if (this.input.isFlipTriggered()) {
         this.player.flipGravity();
       }
+      if (this.input.isDashTriggered()) {
+        this.player.triggerDash();
+      }
 
       this.levels.update(dt);
       const currentLevel = this.levels.getCurrentLevel();

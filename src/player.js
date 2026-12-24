@@ -76,6 +76,41 @@ export class Player {
     this.shockwaves = [];
     this.activeZoneIds = new Set();
     this.zoneNotices = [];
+
+    // Gravity Dash state
+    this.dashTimer = 0;
+    this.dashCooldown = 0;
+    this.dashMaxCooldown = 1.2;
+    this.dashSpeed = 820;
+  }
+
+  triggerDash() {
+    if (this.dashCooldown > 0 || this.dashTimer > 0) return false;
+    this.dashTimer = 0.16;
+    this.dashCooldown = this.dashMaxCooldown;
+    this.vx = this.gx * this.dashSpeed;
+    this.vy = this.gy * this.dashSpeed;
+    this.scaleX = 0.68;
+    this.scaleY = 1.38;
+
+    const cx = this.x + this.width / 2;
+    const cy = this.y + this.height / 2;
+    const color = '#facc15';
+    this.shockwaves.push({ x: cx, y: cy, radius: 8, maxRadius: 56, life: 1, color });
+    for (let i = 0; i < 10; i++) {
+      const spread = (Math.random() - 0.5) * 0.9;
+      const baseAngle = Math.atan2(-this.gy, -this.gx) + spread;
+      const speed = 100 + Math.random() * 140;
+      this.sparks.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(baseAngle) * speed,
+        vy: Math.sin(baseAngle) * speed,
+        life: 1,
+        color,
+      });
+    }
+    return true;
   }
 
   setGravityDirection(dir) {
@@ -183,6 +218,9 @@ export class Player {
     if (this.flipCooldown > 0) {
       this.flipCooldown = Math.max(0, this.flipCooldown - dt);
     }
+    if (this.dashCooldown > 0) {
+      this.dashCooldown = Math.max(0, this.dashCooldown - dt);
+    }
 
     // Carry player naturally with the moving platform they are resting on
     if (this.activePlatform) {
@@ -193,9 +231,15 @@ export class Player {
     // Smooth shortest-angle rotation toward active gravity orientation
     this.renderAngle += shortestAngleDiff(this.renderAngle, this.targetAngle) * Math.min(1, 16 * dt);
 
-    // Apply 4-directional gravity and damp perpendicular axis
-    applyGravity(this, dt);
-    applyAxisDamping(this, dt);
+    // Apply Gravity Dash velocity or normal 4-directional gravity
+    if (this.dashTimer > 0) {
+      this.dashTimer = Math.max(0, this.dashTimer - dt);
+      this.vx = this.gx * this.dashSpeed;
+      this.vy = this.gy * this.dashSpeed;
+    } else {
+      applyGravity(this, dt);
+      applyAxisDamping(this, dt);
+    }
 
     // Move X and resolve wall collisions
     const prevX = this.x;
@@ -383,6 +427,21 @@ export class Player {
   }
 
   _renderZoneNotices(ctx) {
+    // Diegetic Gravity Dash cooldown bar above character when recharging
+    if (this.dashCooldown > 0) {
+      const barW = 34;
+      const barH = 4;
+      const bx = this.x + this.width / 2 - barW / 2;
+      const by = this.y - 12;
+      const pct = 1 - this.dashCooldown / this.dashMaxCooldown;
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+      ctx.fillRect(bx, by, barW, barH);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(bx, by, barW * pct, barH);
+      ctx.restore();
+    }
+
     if (this.zoneNotices.length === 0) return;
     ctx.save();
     ctx.font = 'bold 12px Orbitron, sans-serif';

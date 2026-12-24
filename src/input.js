@@ -47,6 +47,15 @@ export class InputHandler {
     return this.justPressed.has('Escape') || this.justPressed.has('KeyP');
   }
 
+  isDashTriggered() {
+    return (
+      this.justPressed.has('ShiftLeft') ||
+      this.justPressed.has('ShiftRight') ||
+      this.justPressed.has('KeyE') ||
+      this.justPressed.has('KeyX')
+    );
+  }
+
   getMoveDirection() {
     let dir = 0;
     if (this.keys.has('ArrowLeft') || this.keys.has('KeyA')) dir -= 1;
