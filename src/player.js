@@ -50,6 +50,7 @@ export class Player {
     this.onCeiling = false;
     this.hitLeft = false;
     this.hitRight = false;
+    this.activePlatform = null;
 
     // Animation state
     this.animState = 'running'; // 'running' | 'jumping' | 'falling' | 'landing'
@@ -116,6 +117,12 @@ export class Player {
       this.flipCooldown = Math.max(0, this.flipCooldown - dt);
     }
 
+    // Carry player naturally with the moving platform they are resting on
+    if (this.activePlatform) {
+      this.x += this.activePlatform.dx || 0;
+      this.y += this.activePlatform.dy || 0;
+    }
+
     // Smooth shortest-angle rotation toward active gravity orientation
     this.renderAngle += shortestAngleDiff(this.renderAngle, this.targetAngle) * Math.min(1, 16 * dt);
 
@@ -149,12 +156,22 @@ export class Player {
       this.onFloor = true;
     }
 
-    // Grounded check based on active gravity direction
+    // Grounded check & track active platform for moving-platform carry
     this.isGrounded =
       (this.gravityDir === 'down' && this.onFloor) ||
       (this.gravityDir === 'up' && this.onCeiling) ||
       (this.gravityDir === 'left' && this.hitLeft) ||
       (this.gravityDir === 'right' && this.hitRight);
+
+    if (this.gravityDir === 'down' && this.onFloor) {
+      this.activePlatform = vert.surfacePlatform;
+    } else if (this.gravityDir === 'up' && this.onCeiling) {
+      this.activePlatform = vert.surfacePlatform;
+    } else if ((this.gravityDir === 'left' && this.hitLeft) || (this.gravityDir === 'right' && this.hitRight)) {
+      this.activePlatform = horiz.wallPlatform;
+    } else {
+      this.activePlatform = null;
+    }
 
     // Detect landing
     if (this.isGrounded && !this.wasGrounded) {

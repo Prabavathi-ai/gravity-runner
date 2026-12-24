@@ -73,6 +73,7 @@ class Game {
         this.player.flipGravity();
       }
 
+      this.levels.update(dt);
       const platforms = this.levels.getCurrentLevel().platforms;
       this.player.update(dt, platforms);
     } else if (this.state === CONFIG.STATES.PAUSED) {
