@@ -96,6 +96,23 @@ body {
   color: var(--text-primary);
 }
 
+.energy-track {
+  width: 84px;
+  height: 8px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(0, 243, 255, 0.35);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.energy-fill {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--neon-blue), var(--neon-purple));
+  box-shadow: 0 0 10px rgba(0, 243, 255, 0.6);
+  transition: width 0.06s linear;
+}
+
 /* Menu & Pause Overlays */
 #menu-overlay,
 #pause-overlay {

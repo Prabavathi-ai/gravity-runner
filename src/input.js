@@ -56,6 +56,10 @@ export class InputHandler {
     );
   }
 
+  isTimeSlowHeld() {
+    return this.keys.has('KeyQ') || this.keys.has('KeyT') || this.keys.has('KeyF');
+  }
+
   getMoveDirection() {
     let dir = 0;
     if (this.keys.has('ArrowLeft') || this.keys.has('KeyA')) dir -= 1;

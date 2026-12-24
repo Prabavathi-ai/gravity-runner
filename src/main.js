@@ -11,6 +11,7 @@ class Game {
     this.hud = document.getElementById('hud');
     this.hudLevel = document.getElementById('hud-level');
     this.hudScore = document.getElementById('hud-score');
+    this.hudEnergy = document.getElementById('hud-energy');
     this.finalScore = document.getElementById('final-score');
     this.victoryScore = document.getElementById('victory-score');
     this.menuOverlay = document.getElementById('menu-overlay');
@@ -23,6 +24,11 @@ class Game {
 
     this.score = 0;
     this.shakeTimer = 0;
+
+    // Time-Slow ability state
+    this.timeEnergy = 100;
+    this.timeSlowActive = false;
+    this.audioCtx = null;
 
     this.renderer = new Renderer(this.canvas);
     this.input = new InputHandler();
@@ -58,6 +64,29 @@ class Game {
     const level = this.levels.loadLevel(0);
     this.player.reset(level.spawn.x, level.spawn.y);
     this.setState(CONFIG.STATES.PLAYING);
+  }
+
+  _playTimeTone(active) {
+    try {
+      if (!this.audioCtx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        this.audioCtx = new AudioCtx();
+      }
+      const osc = this.audioCtx.createOscillator();
+      const gain = this.audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(active ? 420 : 200, this.audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(active ? 160 : 420, this.audioCtx.currentTime + 0.18);
+      gain.gain.setValueAtTime(0.08, this.audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + 0.18);
+      osc.connect(gain);
+      gain.connect(this.audioCtx.destination);
+      osc.start();
+      osc.stop(this.audioCtx.currentTime + 0.18);
+    } catch {
+      // Ignore audio errors if blocked by browser autoplay policy
+    }
   }
 
   restart() {
@@ -123,7 +152,27 @@ class Game {
         this.player.triggerDash();
       }
 
-      this.levels.update(dt);
+      // Time-Slow ability (slows world to 0.35x while player stays 1.0x responsive)
+      const wantSlow = this.input.isTimeSlowHeld() && this.timeEnergy > 1;
+      if (wantSlow !== this.timeSlowActive) {
+        this.timeSlowActive = wantSlow;
+        this._playTimeTone(wantSlow);
+      }
+      if (this.timeSlowActive) {
+        this.timeEnergy = Math.max(0, this.timeEnergy - 32 * dt);
+        if (this.timeEnergy === 0) {
+          this.timeSlowActive = false;
+          this._playTimeTone(false);
+        }
+      } else {
+        this.timeEnergy = Math.min(100, this.timeEnergy + 18 * dt);
+      }
+      if (this.hudEnergy) {
+        this.hudEnergy.style.width = `${this.timeEnergy}%`;
+      }
+
+      const worldDt = this.timeSlowActive ? dt * 0.35 : dt;
+      this.levels.update(worldDt);
       const currentLevel = this.levels.getCurrentLevel();
       const activePlatforms = this.levels.getActivePlatforms();
       this.player.applyGravityZones(currentLevel.gravityZones || [], dt);
@@ -190,6 +239,24 @@ class Game {
     this.particles.render(ctx);
     this.levels.render(ctx);
     this.player.render(ctx, currentLevel.platforms);
+
+    // Subtle neon vignette when Time-Slow is active
+    if (this.timeSlowActive) {
+      ctx.save();
+      const vignette = ctx.createRadialGradient(
+        CONFIG.VIRTUAL_WIDTH / 2,
+        CONFIG.VIRTUAL_HEIGHT / 2,
+        140,
+        CONFIG.VIRTUAL_WIDTH / 2,
+        CONFIG.VIRTUAL_HEIGHT / 2,
+        CONFIG.VIRTUAL_WIDTH * 0.62
+      );
+      vignette.addColorStop(0, 'rgba(0, 243, 255, 0)');
+      vignette.addColorStop(1, 'rgba(0, 243, 255, 0.22)');
+      ctx.fillStyle = vignette;
+      ctx.fillRect(0, 0, CONFIG.VIRTUAL_WIDTH, CONFIG.VIRTUAL_HEIGHT);
+      ctx.restore();
+    }
     ctx.restore();
   }
 
