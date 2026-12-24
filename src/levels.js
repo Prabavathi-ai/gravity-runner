@@ -103,6 +103,62 @@ export const LEVELS = [
     ],
     portal: { x: 840, y: 110, radius: 32 },
   },
+  {
+    id: 3,
+    name: 'Rotating Dimension',
+    roomTilt: true,
+    spawn: { x: 96, y: 396 },
+    platforms: [
+      // Safe outer containment
+      { x: 0, y: 480, width: 960, height: 60, neon: 'blue' },
+      { x: 0, y: 0, width: 960, height: 60, neon: 'purple' },
+      { x: 0, y: 60, width: 48, height: 420, neon: 'purple' },
+      { x: 912, y: 60, width: 48, height: 420, neon: 'blue' },
+
+      // Interconnected 4-way gravity puzzle platforms
+      { x: 170, y: 365, width: 130, height: 22, neon: 'blue', magnetic: true },
+      { x: 350, y: 230, width: 24, height: 150, neon: 'purple', magnetic: true }, // Vertical magnetic wall
+      { x: 460, y: 145, width: 160, height: 22, neon: 'purple' },
+      { x: 615, y: 260, width: 24, height: 150, neon: 'blue', magnetic: true },   // Vertical magnetic wall
+      {
+        x: 430,
+        y: 350,
+        width: 130,
+        height: 20,
+        neon: 'blue',
+        disappear: { cycle: 4.2, onDuration: 2.7, phase: 0.5 },
+      },
+      { x: 730, y: 195, width: 140, height: 22, neon: 'purple' },
+    ],
+    hazards: [
+      { id: 'h3-spikes-1', type: 'spikes', x: 240, y: 462, width: 96, height: 18 },
+      { id: 'h3-electric', type: 'electric', x: 470, y: 245, width: 110, height: 18 },
+      { id: 'h3-laser', type: 'laser', x: 700, y: 60, width: 8, height: 200, period: 3.0, activeDuration: 1.3, phase: 0.4 },
+      { id: 'h3-blade-1', type: 'blade', x: 265, y: 140, radius: 24, rotSpeed: 5.2 },
+      { id: 'h3-blade-2', type: 'blade', x: 785, y: 390, radius: 26, rotSpeed: -5.5 },
+    ],
+    gravityZones: [
+      { id: 'z3-rotate-1', x: 90, y: 150, width: 110, height: 110, type: 'rotate' },
+      { id: 'z3-reverse', x: 525, y: 290, width: 80, height: 80, type: 'reverse' },
+      { id: 'z3-attract', x: 745, y: 255, width: 105, height: 95, type: 'attract' },
+    ],
+    checkpoints: [
+      { id: 'cp-3', x: 540, y: 115 },
+    ],
+    crystals: [
+      { id: 'c3-1', x: 235, y: 330, value: 100, hidden: false },
+      { id: 'c3-2', x: 410, y: 295, value: 100, hidden: false },
+      { id: 'c3-3', x: 540, y: 110, value: 100, hidden: false },
+      { id: 'c3-4', x: 795, y: 160, value: 100, hidden: false },
+      { id: 'h3-1', x: 88, y: 92, value: 250, hidden: true },
+    ],
+    hints: [
+      { x: 235, y: 425, text: 'MAGNETIC PLATFORM' },
+      { x: 540, y: 88, text: 'CHECKPOINT' },
+      { x: 810, y: 98, text: 'SECTOR 03 EXIT' },
+    ],
+    portal: { x: 845, y: 140, radius: 34 },
+  },
 ];
 
 const ZONE_STYLES = {
@@ -370,10 +426,22 @@ export class LevelManager {
       ctx.shadowBlur = p.moving ? 18 * pulse + 6 : 14;
       ctx.fillRect(p.x, p.y, p.width, p.height);
 
-      // Glowing outer neon edge
-      ctx.strokeStyle = neonColor;
-      ctx.lineWidth = 2;
+      // Glowing outer neon edge (magnetic platforms pulse emerald/cyan)
+      const edgeColor = p.magnetic ? '#10b981' : neonColor;
+      ctx.strokeStyle = edgeColor;
+      ctx.shadowColor = edgeColor;
+      ctx.lineWidth = p.magnetic ? 3 : 2;
       ctx.strokeRect(p.x + 1, p.y + 1, p.width - 2, p.height - 2);
+
+      if (p.magnetic) {
+        ctx.save();
+        ctx.globalAlpha = 0.25 + 0.15 * Math.sin(this.time * 5);
+        ctx.strokeStyle = '#10b981';
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(p.x - 5, p.y - 5, p.width + 10, p.height + 10);
+        ctx.restore();
+      }
 
       // Bright inner edge highlight for depth
       ctx.shadowBlur = 0;

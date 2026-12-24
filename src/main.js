@@ -1,6 +1,6 @@
 import { CONFIG } from './config.js';
 import { InputHandler } from './input.js';
-import { LevelManager } from './levels.js';
+import { LEVELS, LevelManager } from './levels.js';
 import { BackgroundParticles } from './particles.js';
 import { Player } from './player.js';
 import { Renderer } from './renderer.js';
@@ -122,7 +122,7 @@ class Game {
         if (this.hudScore) {
           this.hudScore.textContent = String(this.score).padStart(4, '0');
         }
-        const nextIndex = (this.levels.currentIndex + 1) % 2;
+        const nextIndex = (this.levels.currentIndex + 1) % LEVELS.length;
         const level = this.levels.loadLevel(nextIndex);
         if (this.hudLevel) {
           this.hudLevel.textContent = String(level.id).padStart(2, '0');
@@ -145,7 +145,14 @@ class Game {
 
   render() {
     const ctx = this.renderer.ctx;
+    const currentLevel = this.levels.getCurrentLevel();
     ctx.save();
+    if (currentLevel.roomTilt) {
+      const tilt = Math.sin(this.levels.time * 0.7) * 0.025;
+      ctx.translate(CONFIG.VIRTUAL_WIDTH / 2, CONFIG.VIRTUAL_HEIGHT / 2);
+      ctx.rotate(tilt);
+      ctx.translate(-CONFIG.VIRTUAL_WIDTH / 2, -CONFIG.VIRTUAL_HEIGHT / 2);
+    }
     if (this.shakeTimer > 0) {
       const mag = this.shakeTimer * 28;
       ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
@@ -153,7 +160,7 @@ class Game {
     this.renderer.clear();
     this.particles.render(ctx);
     this.levels.render(ctx);
-    this.player.render(ctx, this.levels.getCurrentLevel().platforms);
+    this.player.render(ctx, currentLevel.platforms);
     ctx.restore();
   }
 
