@@ -116,6 +116,13 @@ class Game {
       if (hitHazard) {
         this.shakeTimer = 0.25;
         this.setState(CONFIG.STATES.GAME_OVER);
+      } else if (this.levels.checkPortalReached(this.player)) {
+        this.score += 500;
+        if (this.hudScore) {
+          this.hudScore.textContent = String(this.score).padStart(4, '0');
+        }
+        const level = this.levels.loadLevel(this.levels.currentIndex);
+        this.player.reset(level.spawn.x, level.spawn.y);
       }
     } else if (this.state === CONFIG.STATES.PAUSED) {
       if (this.input.isPauseTriggered()) {

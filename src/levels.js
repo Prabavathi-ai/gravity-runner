@@ -3,70 +3,38 @@ import { CONFIG } from './config.js';
 export const LEVELS = [
   {
     id: 1,
-    name: 'Orbital Deck',
-    spawn: { x: 120, y: 380 },
+    name: 'Gravity Awakening',
+    spawn: { x: 96, y: 396 },
     platforms: [
+      // Safe outer containment
       { x: 0, y: 480, width: 960, height: 60, neon: 'blue' },   // Floor
       { x: 0, y: 0, width: 960, height: 60, neon: 'purple' },   // Ceiling
       { x: 0, y: 60, width: 48, height: 420, neon: 'purple' },  // Left wall
       { x: 912, y: 60, width: 48, height: 420, neon: 'blue' },  // Right wall
 
-      // Horizontal moving platform (smooth sine wave)
-      {
-        x: 240,
-        y: 350,
-        width: 170,
-        height: 22,
-        neon: 'purple',
-        moving: { axis: 'x', range: 110, speed: 1.6, pattern: 'sine', phase: 0 },
-      },
-      // Vertical moving platform (linear ping-pong)
-      {
-        x: 680,
-        y: 250,
-        width: 140,
-        height: 22,
-        neon: 'blue',
-        moving: { axis: 'y', range: 105, speed: 1.35, pattern: 'linear', phase: 0.4 },
-      },
-      // Faster horizontal moving platform (sine wave)
-      {
-        x: 370,
-        y: 165,
-        width: 150,
-        height: 20,
-        neon: 'blue',
-        moving: { axis: 'x', range: 120, speed: 2.3, pattern: 'sine', phase: Math.PI / 2 },
-      },
+      // Simple beginner training platforms & gaps
+      { x: 180, y: 380, width: 170, height: 22, neon: 'blue' },
+      { x: 420, y: 300, width: 170, height: 22, neon: 'purple' },
+      { x: 220, y: 175, width: 180, height: 22, neon: 'purple' },
+      { x: 640, y: 210, width: 200, height: 22, neon: 'blue' },
     ],
-    hazards: [
-      // Spikes on floor
-      { id: 'h-spikes', type: 'spikes', x: 350, y: 462, width: 96, height: 18 },
-      // Pulsing laser beam
-      { id: 'h-laser', type: 'laser', x: 590, y: 60, width: 8, height: 185, period: 3.0, activeDuration: 1.4, phase: 0 },
-      // Electric trap between pylons
-      { id: 'h-electric', type: 'electric', x: 185, y: 210, width: 100, height: 18 },
-      // Moving barrier
-      { id: 'h-barrier', type: 'barrier', x: 520, y: 310, width: 18, height: 90, axis: 'y', range: 55, speed: 2.0, phase: 0 },
-      // Rotating energy blade
-      { id: 'h-blade', type: 'blade', x: 825, y: 310, radius: 26, rotSpeed: 4.5 },
-    ],
+    hazards: [],
     gravityZones: [
-      { id: 'z-blue', x: 110, y: 120, width: 145, height: 145, type: 'attract' },
-      { id: 'z-red', x: 420, y: 215, width: 120, height: 110, type: 'reverse' },
-      { id: 'z-purple', x: 740, y: 85, width: 130, height: 110, type: 'rotate' },
+      { id: 'z-blue', x: 110, y: 210, width: 95, height: 95, type: 'attract' },
     ],
     crystals: [
-      // Standard crystals
-      { id: 'c1', x: 260, y: 420, value: 100, hidden: false },
-      { id: 'c2', x: 320, y: 295, value: 100, hidden: false },
-      { id: 'c3', x: 520, y: 420, value: 100, hidden: false },
-      { id: 'c4', x: 750, y: 205, value: 100, hidden: false },
-      { id: 'c5', x: 445, y: 120, value: 100, hidden: false },
-      // Hidden secret crystals (reward 4-way gravity exploration)
-      { id: 'h1', x: 88, y: 92, value: 250, hidden: true },
-      { id: 'h2', x: 878, y: 442, value: 250, hidden: true },
+      { id: 'c1', x: 265, y: 345, value: 100, hidden: false },
+      { id: 'c2', x: 505, y: 265, value: 100, hidden: false },
+      { id: 'c3', x: 310, y: 140, value: 100, hidden: false },
+      { id: 'c4', x: 740, y: 175, value: 100, hidden: false },
+      { id: 'h1', x: 92, y: 98, value: 250, hidden: true },
     ],
+    hints: [
+      { x: 165, y: 448, text: 'ARROWS / WASD : CHANGE GRAVITY' },
+      { x: 505, y: 235, text: 'SPACE : FLIP TO CEILING' },
+      { x: 740, y: 120, text: 'ENTER EXIT PORTAL' },
+    ],
+    portal: { x: 840, y: 145, radius: 34 },
   },
 ];
 
@@ -241,6 +209,14 @@ export class LevelManager {
       }
     }
     return null;
+  }
+
+  checkPortalReached(player) {
+    const portal = this.getCurrentLevel().portal;
+    if (!portal) return false;
+    const pcx = player.x + player.width / 2;
+    const pcy = player.y + player.height / 2;
+    return Math.hypot(pcx - portal.x, pcy - portal.y) <= portal.radius + 14;
   }
 
   render(ctx) {
@@ -462,6 +438,62 @@ export class LevelManager {
       ctx.lineTo(-r * 0.35, 0);
       ctx.closePath();
       ctx.fill();
+      ctx.restore();
+    }
+
+    // Diegetic training instructions
+    if (level.hints) {
+      ctx.save();
+      ctx.font = '600 12px Orbitron, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.72)';
+      ctx.shadowColor = '#00f3ff';
+      ctx.shadowBlur = 8;
+      for (const hint of level.hints) {
+        ctx.fillText(hint.text, hint.x, hint.y);
+      }
+      ctx.restore();
+    }
+
+    // Animated exit portal
+    if (level.portal) {
+      const { x, y, radius } = level.portal;
+      ctx.save();
+      ctx.translate(x, y);
+
+      const glow = ctx.createRadialGradient(0, 0, radius * 0.1, 0, 0, radius * 1.4);
+      glow.addColorStop(0, '#ffffff');
+      glow.addColorStop(0.35, '#00f3ff');
+      glow.addColorStop(0.75, '#b829ff');
+      glow.addColorStop(1, 'rgba(184, 41, 255, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 1.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#00f3ff';
+      ctx.shadowColor = '#00f3ff';
+      ctx.shadowBlur = 16;
+      ctx.lineWidth = 3;
+      ctx.rotate(this.time * 2.2);
+      ctx.setLineDash([12, 8]);
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.rotate(-this.time * 4.4);
+      ctx.strokeStyle = '#b829ff';
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 0.65, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.rotate(this.time * 2.2);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 11px Orbitron, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('EXIT', 0, 0);
       ctx.restore();
     }
 
