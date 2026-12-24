@@ -40,8 +40,19 @@ export const LEVELS = [
       },
     ],
     hazards: [],
+    gravityZones: [
+      { id: 'z-blue', x: 110, y: 120, width: 145, height: 145, type: 'attract' },
+      { id: 'z-red', x: 420, y: 215, width: 120, height: 110, type: 'reverse' },
+      { id: 'z-purple', x: 740, y: 85, width: 130, height: 110, type: 'rotate' },
+    ],
   },
 ];
+
+const ZONE_STYLES = {
+  attract: { color: '#00f3ff', label: 'ATTRACT ZONE', symbol: '◎' },
+  reverse: { color: '#ff2a6d', label: 'GRAVITY REVERSED', symbol: '⇅' },
+  rotate: { color: '#b829ff', label: 'GRAVITY ROTATED', symbol: '↻' },
+};
 
 function pingPong(t) {
   const m = t % 2;
@@ -162,6 +173,47 @@ export class LevelManager {
     ctx.shadowBlur = 12;
     for (const hazard of level.hazards) {
       ctx.fillRect(hazard.x, hazard.y, hazard.width, hazard.height);
+    }
+
+    // Special gravity zones
+    for (const zone of level.gravityZones || []) {
+      const style = ZONE_STYLES[zone.type] || ZONE_STYLES.attract;
+      const isActive = Boolean(zone.active);
+      const cx = zone.x + zone.width / 2;
+      const cy = zone.y + zone.height / 2;
+
+      ctx.save();
+      // Translucent field fill
+      ctx.fillStyle = style.color;
+      ctx.globalAlpha = isActive ? 0.22 : 0.1 + 0.04 * Math.sin(this.time * 3);
+      ctx.fillRect(zone.x, zone.y, zone.width, zone.height);
+
+      // Glowing animated dashed border
+      ctx.globalAlpha = isActive ? 0.95 : 0.55;
+      ctx.strokeStyle = style.color;
+      ctx.shadowColor = style.color;
+      ctx.shadowBlur = isActive ? 22 : 10;
+      ctx.lineWidth = isActive ? 3 : 2;
+      ctx.setLineDash([8, 6]);
+      ctx.lineDashOffset = -this.time * 28;
+      ctx.strokeRect(zone.x, zone.y, zone.width, zone.height);
+      ctx.setLineDash([]);
+
+      // Center indicator symbol & subtle ripple ring
+      const ringR = 16 + ((this.time * 28) % 24);
+      ctx.globalAlpha = isActive ? 0.65 : 0.25;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.globalAlpha = isActive ? 0.95 : 0.6;
+      ctx.fillStyle = style.color;
+      ctx.font = 'bold 26px Orbitron, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(style.symbol, cx, cy);
+      ctx.restore();
     }
 
     ctx.restore();

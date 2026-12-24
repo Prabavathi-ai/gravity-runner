@@ -20,6 +20,13 @@ const OPPOSITE_DIR = {
   right: 'left',
 };
 
+const ROTATE_CW = {
+  down: 'left',
+  left: 'up',
+  up: 'right',
+  right: 'down',
+};
+
 function shortestAngleDiff(current, target) {
   let diff = (target - current + Math.PI) % (Math.PI * 2) - Math.PI;
   if (diff < -Math.PI) diff += Math.PI * 2;
@@ -64,9 +71,11 @@ export class Player {
     this.trailSpawnTimer = 0;
     this.maxTrailLength = 16;
 
-    // Impact sparks & gravity flip shockwaves
+    // Impact sparks, gravity flip shockwaves & zone notifications
     this.sparks = [];
     this.shockwaves = [];
+    this.activeZoneIds = new Set();
+    this.zoneNotices = [];
   }
 
   setGravityDirection(dir) {
@@ -109,6 +118,64 @@ export class Player {
 
   flipGravity() {
     return this.setGravityDirection(OPPOSITE_DIR[this.gravityDir]);
+  }
+
+  rotateGravityClockwise() {
+    return this.setGravityDirection(ROTATE_CW[this.gravityDir]);
+  }
+
+  applyGravityZones(zones, dt) {
+    const cx = this.x + this.width / 2;
+    const cy = this.y + this.height / 2;
+    const insideNow = new Set();
+
+    for (const zone of zones) {
+      const inside =
+        cx >= zone.x &&
+        cx <= zone.x + zone.width &&
+        cy >= zone.y &&
+        cy <= zone.y + zone.height;
+
+      zone.active = inside;
+      if (!inside) continue;
+
+      insideNow.add(zone.id);
+      const wasInside = this.activeZoneIds.has(zone.id);
+
+      if (zone.type === 'attract') {
+        const zcx = zone.x + zone.width / 2;
+        const zcy = zone.y + zone.height / 2;
+        const dx = zcx - cx;
+        const dy = zcy - cy;
+        const dist = Math.hypot(dx, dy) || 1;
+        const pull = 1900;
+        this.vx += (dx / dist) * pull * dt;
+        this.vy += (dy / dist) * pull * dt;
+        if (!wasInside) {
+          this._spawnZoneNotice('ATTRACT ZONE', '#00f3ff', cx, this.y - 12);
+        }
+      } else if (zone.type === 'reverse' && !wasInside) {
+        this.flipCooldown = 0;
+        this.flipGravity();
+        this._spawnZoneNotice('GRAVITY REVERSED', '#ff2a6d', cx, this.y - 12);
+      } else if (zone.type === 'rotate' && !wasInside) {
+        this.flipCooldown = 0;
+        this.rotateGravityClockwise();
+        this._spawnZoneNotice('GRAVITY ROTATED', '#b829ff', cx, this.y - 12);
+      }
+    }
+
+    // Notify when leaving a zone
+    for (const prevId of this.activeZoneIds) {
+      if (!insideNow.has(prevId)) {
+        this._spawnZoneNotice('ZONE EXITED', '#94a3b8', cx, this.y - 12);
+      }
+    }
+    this.activeZoneIds = insideNow;
+  }
+
+  _spawnZoneNotice(text, color, x, y) {
+    this.zoneNotices.push({ text, color, x, y, life: 1 });
   }
 
   update(dt, platforms = []) {
@@ -202,6 +269,18 @@ export class Player {
     this._updateTrail(dt);
     this._updateSparks(dt);
     this._updateShockwaves(dt);
+    this._updateZoneNotices(dt);
+  }
+
+  _updateZoneNotices(dt) {
+    for (let i = this.zoneNotices.length - 1; i >= 0; i--) {
+      const n = this.zoneNotices[i];
+      n.y -= 32 * dt;
+      n.life -= dt * 1.1;
+      if (n.life <= 0) {
+        this.zoneNotices.splice(i, 1);
+      }
+    }
   }
 
   _updateShockwaves(dt) {
@@ -300,6 +379,22 @@ export class Player {
     this._renderShockwaves(ctx);
     this._renderSparks(ctx);
     this._renderCharacter(ctx);
+    this._renderZoneNotices(ctx);
+  }
+
+  _renderZoneNotices(ctx) {
+    if (this.zoneNotices.length === 0) return;
+    ctx.save();
+    ctx.font = 'bold 12px Orbitron, sans-serif';
+    ctx.textAlign = 'center';
+    for (const n of this.zoneNotices) {
+      ctx.globalAlpha = Math.max(0, n.life);
+      ctx.fillStyle = n.color;
+      ctx.shadowColor = n.color;
+      ctx.shadowBlur = 10;
+      ctx.fillText(n.text, n.x, n.y);
+    }
+    ctx.restore();
   }
 
   _renderShockwaves(ctx) {

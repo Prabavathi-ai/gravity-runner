@@ -74,8 +74,9 @@ class Game {
       }
 
       this.levels.update(dt);
-      const platforms = this.levels.getCurrentLevel().platforms;
-      this.player.update(dt, platforms);
+      const currentLevel = this.levels.getCurrentLevel();
+      this.player.applyGravityZones(currentLevel.gravityZones || [], dt);
+      this.player.update(dt, currentLevel.platforms);
     } else if (this.state === CONFIG.STATES.PAUSED) {
       if (this.input.isPauseTriggered()) {
         this.setState(CONFIG.STATES.PLAYING);
