@@ -46,6 +46,10 @@ class Game {
     this.elapsedTime = 0;
     this.health = 3;
 
+    // Smooth camera offset
+    this.camX = 0;
+    this.camY = 0;
+
     this.renderer = new Renderer(this.canvas);
     this.input = new InputHandler();
     this.levels = new LevelManager();
@@ -340,7 +344,15 @@ class Game {
   render() {
     const ctx = this.renderer.ctx;
     const currentLevel = this.levels.getCurrentLevel();
+
+    // Subtle smooth camera tracking around player position
+    const targetCamX = (this.player.x + this.player.width / 2 - CONFIG.VIRTUAL_WIDTH / 2) * 0.04;
+    const targetCamY = (this.player.y + this.player.height / 2 - CONFIG.VIRTUAL_HEIGHT / 2) * 0.04;
+    this.camX += (targetCamX - this.camX) * 0.1;
+    this.camY += (targetCamY - this.camY) * 0.1;
+
     ctx.save();
+    ctx.translate(-this.camX, -this.camY);
     if (currentLevel.roomTilt) {
       const tilt = Math.sin(this.levels.time * 0.7) * 0.025;
       ctx.translate(CONFIG.VIRTUAL_WIDTH / 2, CONFIG.VIRTUAL_HEIGHT / 2);
@@ -353,6 +365,20 @@ class Game {
     }
     this.renderer.clear();
     this.particles.render(ctx);
+
+    // Lightweight dynamic environmental lighting following the player
+    const lightColor =
+      this.player.gravityDir === 'up' || this.player.gravityDir === 'left'
+        ? 'rgba(184, 41, 255, 0.14)'
+        : 'rgba(0, 243, 255, 0.14)';
+    const px = this.player.x + this.player.width / 2;
+    const py = this.player.y + this.player.height / 2;
+    const playerLight = ctx.createRadialGradient(px, py, 16, px, py, 210);
+    playerLight.addColorStop(0, lightColor);
+    playerLight.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = playerLight;
+    ctx.fillRect(0, 0, CONFIG.VIRTUAL_WIDTH, CONFIG.VIRTUAL_HEIGHT);
+
     this.levels.render(ctx);
     this.player.render(ctx, currentLevel.platforms);
 
