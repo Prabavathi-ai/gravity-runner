@@ -34,7 +34,10 @@ export class Renderer {
   }
 
   clear() {
-    this.ctx.fillStyle = CONFIG.COLORS.BACKGROUND;
+    const gradient = this.ctx.createLinearGradient(0, 0, 0, CONFIG.VIRTUAL_HEIGHT);
+    gradient.addColorStop(0, CONFIG.COLORS.BACKGROUND_TOP);
+    gradient.addColorStop(1, CONFIG.COLORS.BACKGROUND_BOTTOM);
+    this.ctx.fillStyle = gradient;
     this.ctx.fillRect(0, 0, CONFIG.VIRTUAL_WIDTH, CONFIG.VIRTUAL_HEIGHT);
   }
 

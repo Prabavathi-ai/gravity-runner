@@ -28,8 +28,17 @@ export class Player {
   }
 
   render(ctx) {
+    ctx.save();
+    ctx.shadowColor = CONFIG.COLORS.PLAYER_GLOW;
+    ctx.shadowBlur = 18;
     ctx.fillStyle = CONFIG.COLORS.PLAYER;
     ctx.fillRect(this.x, this.y, this.width, this.height);
+
+    // Inner core highlight
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#e0faff';
+    ctx.fillRect(this.x + 6, this.y + 6, this.width - 12, this.height - 12);
+    ctx.restore();
   }
 
   reset(x, y) {

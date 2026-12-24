@@ -20,11 +20,15 @@ export const CONFIG = {
     GAME_OVER: 'GAME_OVER',
   },
 
-  // Colors
+  // Futuristic Space & Neon Colors
   COLORS: {
-    BACKGROUND: '#121829',
-    PLAYER: '#38bdf8',
-    PLATFORM: '#334155',
-    HAZARD: '#f43f5e',
+    BACKGROUND_TOP: '#050816',
+    BACKGROUND_BOTTOM: '#0b1026',
+    PLAYER: '#00f3ff',
+    PLAYER_GLOW: 'rgba(0, 243, 255, 0.75)',
+    PLATFORM_BLUE: '#00f3ff',
+    PLATFORM_PURPLE: '#b829ff',
+    PLATFORM_FILL: '#111833',
+    HAZARD: '#ff2a6d',
   },
 };

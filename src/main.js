@@ -1,6 +1,7 @@
 import { CONFIG } from './config.js';
 import { InputHandler } from './input.js';
 import { LevelManager } from './levels.js';
+import { BackgroundParticles } from './particles.js';
 import { Player } from './player.js';
 import { Renderer } from './renderer.js';
 
@@ -9,16 +10,25 @@ class Game {
     this.canvas = document.getElementById('game-canvas');
     this.hud = document.getElementById('hud');
     this.menuOverlay = document.getElementById('menu-overlay');
+    this.pauseOverlay = document.getElementById('pause-overlay');
+    this.startBtn = document.getElementById('start-btn');
 
     this.renderer = new Renderer(this.canvas);
     this.input = new InputHandler();
     this.levels = new LevelManager();
+    this.particles = new BackgroundParticles(80);
 
     const currentLevel = this.levels.getCurrentLevel();
     this.player = new Player(currentLevel.spawn.x, currentLevel.spawn.y);
 
     this.state = CONFIG.STATES.MENU;
     this.lastTime = 0;
+
+    this.startBtn.addEventListener('click', () => {
+      if (this.state === CONFIG.STATES.MENU) {
+        this.setState(CONFIG.STATES.PLAYING);
+      }
+    });
 
     this.loop = this.loop.bind(this);
   }
@@ -31,11 +41,18 @@ class Game {
   setState(newState) {
     this.state = newState;
     const isPlaying = newState === CONFIG.STATES.PLAYING;
-    this.hud.classList.toggle('hidden', !isPlaying);
+    const isPaused = newState === CONFIG.STATES.PAUSED;
+
+    this.hud.classList.toggle('hidden', !isPlaying && !isPaused);
     this.menuOverlay.classList.toggle('hidden', newState !== CONFIG.STATES.MENU);
+    this.pauseOverlay.classList.toggle('hidden', !isPaused);
   }
 
   update(dt) {
+    if (this.state !== CONFIG.STATES.PAUSED) {
+      this.particles.update(dt);
+    }
+
     if (this.state === CONFIG.STATES.MENU) {
       if (this.input.isFlipTriggered()) {
         this.setState(CONFIG.STATES.PLAYING);
@@ -63,6 +80,7 @@ class Game {
 
   render() {
     this.renderer.clear();
+    this.particles.render(this.renderer.ctx);
     this.levels.render(this.renderer.ctx);
     this.player.render(this.renderer.ctx);
   }

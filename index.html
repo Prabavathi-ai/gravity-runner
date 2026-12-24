@@ -4,20 +4,52 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Gravity Runner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <div id="game-container">
     <canvas id="game-canvas" aria-label="Gravity Runner Game Canvas"></canvas>
 
+    <!-- In-Game HUD -->
     <div id="hud" class="overlay hidden">
-      <div class="hud-item">Level: <span id="hud-level">1</span></div>
-      <div class="hud-item">Score: <span id="hud-score">0</span></div>
+      <div class="hud-pill">
+        <span class="hud-label">SECTOR</span>
+        <span id="hud-level" class="hud-value">01</span>
+      </div>
+      <div class="hud-pill">
+        <span class="hud-label">DISTANCE</span>
+        <span id="hud-score" class="hud-value">0000</span>
+      </div>
     </div>
 
+    <!-- Modern Futuristic Start Screen -->
     <div id="menu-overlay" class="overlay">
-      <h1>GRAVITY RUNNER</h1>
-      <p>Press <kbd>Space</kbd> or <kbd>Click</kbd> to Start</p>
+      <div class="menu-card">
+        <div class="badge">ORBITAL PROTOCOL // V1.0</div>
+        <h1 class="game-title" data-text="GRAVITY RUNNER">GRAVITY RUNNER</h1>
+        <p class="game-subtitle">Invert gravity. Defy the void. Survive the neon expanse.</p>
+
+        <button id="start-btn" class="neon-btn" type="button">
+          <span>LAUNCH RUN</span>
+        </button>
+
+        <div class="controls-hint">
+          <span><kbd>SPACE</kbd> / <kbd>W</kbd> / <kbd>CLICK</kbd> Flip Gravity</span>
+          <span class="divider">•</span>
+          <span><kbd>P</kbd> / <kbd>ESC</kbd> Pause</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="pause-overlay" class="overlay hidden">
+      <div class="menu-card compact">
+        <h2 class="pause-title">SYSTEM PAUSED</h2>
+        <p class="game-subtitle">Press <kbd>P</kbd> or <kbd>ESC</kbd> to resume</p>
+      </div>
     </div>
   </div>
 
