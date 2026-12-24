@@ -141,9 +141,14 @@
         <div class="badge danger">CRITICAL FAILURE</div>
         <h2 class="gameover-title">SIGNAL LOST</h2>
         <p class="game-subtitle">Final Score: <strong id="final-score">0000</strong></p>
-        <button id="retry-btn" class="neon-btn danger-btn" type="button">
-          <span>RETRY RUN</span>
-        </button>
+        <div class="menu-actions">
+          <button id="retry-btn" class="neon-btn danger-btn" type="button">
+            <span>CHECKPOINT</span>
+          </button>
+          <button id="gameover-restart-btn" class="menu-btn" type="button">
+            RESTART LEVEL
+          </button>
+        </div>
       </div>
     </div>
 
@@ -153,7 +158,12 @@
         <div class="badge">MISSION COMPLETE</div>
         <h2 class="game-title">CORE STABILIZED</h2>
         <p class="game-subtitle">You conquered all 5 sectors of the Gravity Core.</p>
-        <p class="game-subtitle">Final Score: <strong id="victory-score">0000</strong></p>
+        <div class="howto-list">
+          <div>Score: <strong id="victory-score">0000</strong></div>
+          <div>Time: <strong id="victory-time">00:00</strong></div>
+          <div>Crystals: <strong id="victory-crystals">0/0</strong></div>
+          <div>Rating: <strong id="victory-rating">A</strong></div>
+        </div>
         <button id="play-again-btn" class="neon-btn" type="button">
           <span>PLAY AGAIN</span>
         </button>

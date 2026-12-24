@@ -73,6 +73,14 @@ class Game {
     if (this.playAgainBtn) {
       this.playAgainBtn.addEventListener('click', () => this.playAgain());
     }
+    const gameOverRestartBtn = document.getElementById('gameover-restart-btn');
+    if (gameOverRestartBtn) {
+      gameOverRestartBtn.addEventListener('click', () => {
+        const level = this.levels.loadLevel(this.levels.currentIndex);
+        this.player.reset(level.spawn.x, level.spawn.y);
+        this.setState(CONFIG.STATES.PLAYING);
+      });
+    }
     const resumeBtn = document.getElementById('resume-btn');
     if (resumeBtn) {
       resumeBtn.addEventListener('click', () => this.setState(CONFIG.STATES.PLAYING));
@@ -227,8 +235,26 @@ class Game {
     if (isGameOver && this.finalScore) {
       this.finalScore.textContent = String(this.score).padStart(4, '0');
     }
-    if (isVictory && this.victoryScore) {
-      this.victoryScore.textContent = String(this.score).padStart(4, '0');
+    if (isVictory) {
+      if (this.victoryScore) {
+        this.victoryScore.textContent = String(this.score).padStart(4, '0');
+      }
+      const vt = document.getElementById('victory-time');
+      if (vt) {
+        const mins = Math.floor(this.elapsedTime / 60);
+        const secs = Math.floor(this.elapsedTime % 60);
+        vt.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      }
+      const vc = document.getElementById('victory-crystals');
+      const vr = document.getElementById('victory-rating');
+      const level = this.levels.getCurrentLevel();
+      const totalCrystals = (level.crystals || []).length;
+      const foundCrystals = (level.crystals || []).filter((c) => c.collected).length;
+      if (vc) vc.textContent = `${foundCrystals}/${totalCrystals}`;
+      if (vr) {
+        const ratio = totalCrystals > 0 ? foundCrystals / totalCrystals : 1;
+        vr.textContent = ratio >= 1 ? 'S' : ratio >= 0.75 ? 'A' : ratio >= 0.5 ? 'B' : 'C';
+      }
     }
   }
 
