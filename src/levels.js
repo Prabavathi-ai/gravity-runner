@@ -275,8 +275,8 @@ export const LEVELS = [
     hazards: [
       { id: 'h5-laser-l', type: 'laser', x: 315, y: 60, width: 8, height: 145, period: 2.8, activeDuration: 1.2, phase: 0 },
       { id: 'h5-laser-r', type: 'laser', x: 638, y: 335, width: 8, height: 145, period: 2.8, activeDuration: 1.2, phase: 1.4 },
-      { id: 'h5-blade-1', type: 'blade', x: 335, y: 380, radius: 22, rotSpeed: 5.8 },
-      { id: 'h5-blade-2', type: 'blade', x: 625, y: 155, radius: 22, rotSpeed: -5.8 },
+      { id: 'h5-blade-1', type: 'blade', x: 335, y: 380, radius: 22, rotSpeed: 5.4 },
+      { id: 'h5-blade-2', type: 'blade', x: 625, y: 155, radius: 22, rotSpeed: -5.4 },
       { id: 'h5-spikes', type: 'spikes', x: 432, y: 462, width: 96, height: 18 },
     ],
     gravityZones: [
@@ -555,7 +555,7 @@ export class LevelManager {
     const active = player.activePlatform;
     if (active && active.collapsing && active.collapseState === 'idle') {
       active.collapseState = 'shaking';
-      active.collapseTimer = 0.65;
+      active.collapseTimer = 0.78;
     }
   }
 
