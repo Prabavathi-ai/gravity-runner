@@ -121,7 +121,17 @@
     <div id="pause-overlay" class="overlay hidden">
       <div class="menu-card compact">
         <h2 class="pause-title">SYSTEM PAUSED</h2>
-        <p class="game-subtitle">Press <kbd>P</kbd> or <kbd>ESC</kbd> to resume</p>
+        <div class="menu-actions">
+          <button id="resume-btn" class="neon-btn" type="button"><span>RESUME</span></button>
+          <button id="restart-level-btn" class="menu-btn" type="button">RESTART LEVEL</button>
+          <button id="fullscreen-btn" class="menu-btn" type="button">FULLSCREEN</button>
+          <button id="main-menu-btn" class="menu-btn" type="button">MAIN MENU</button>
+        </div>
+        <div class="controls-hint">
+          <span><kbd>ARROWS/WASD</kbd> Gravity</span>
+          <span><kbd>SHIFT</kbd> Dash</span>
+          <span><kbd>Q/T</kbd> Slow</span>
+        </div>
       </div>
     </div>
 

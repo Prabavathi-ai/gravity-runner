@@ -73,6 +73,32 @@ class Game {
     if (this.playAgainBtn) {
       this.playAgainBtn.addEventListener('click', () => this.playAgain());
     }
+    const resumeBtn = document.getElementById('resume-btn');
+    if (resumeBtn) {
+      resumeBtn.addEventListener('click', () => this.setState(CONFIG.STATES.PLAYING));
+    }
+    const restartLevelBtn = document.getElementById('restart-level-btn');
+    if (restartLevelBtn) {
+      restartLevelBtn.addEventListener('click', () => {
+        const level = this.levels.loadLevel(this.levels.currentIndex);
+        this.player.reset(level.spawn.x, level.spawn.y);
+        this.setState(CONFIG.STATES.PLAYING);
+      });
+    }
+    const fullscreenBtn = document.getElementById('fullscreen-btn');
+    if (fullscreenBtn) {
+      fullscreenBtn.addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        } else {
+          document.exitFullscreen?.().catch(() => {});
+        }
+      });
+    }
+    const mainMenuBtn = document.getElementById('main-menu-btn');
+    if (mainMenuBtn) {
+      mainMenuBtn.addEventListener('click', () => this.setState(CONFIG.STATES.MENU));
+    }
 
     this.loop = this.loop.bind(this);
   }
